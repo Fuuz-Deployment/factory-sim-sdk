@@ -10,11 +10,12 @@
  *   { atS: 0,  action: 'state', state: 'Fault' },                     // hold a model state
  *   { atS: 30, action: 'releaseState' },                              // back to automatic
  *   { atS: 0,  action: 'run' | 'stop' }                               // controller run / stop
+ *   { atS: 0,  action: 'settings', settings: { putGet: false } }        // merge into the app settings
  * ] }
  * atS is simulated seconds from the start of the run. Stopping a run clears the faults it started.
  */
 
-export const STEP_ACTIONS = ['fault', 'clearFaults', 'alarm', 'clearAlarm', 'write', 'state', 'releaseState', 'run', 'stop'];
+export const STEP_ACTIONS = ['fault', 'clearFaults', 'alarm', 'clearAlarm', 'write', 'state', 'releaseState', 'run', 'stop', 'settings'];
 
 export function validateSteps(steps, { tagIds, alarmIds, states }) {
   const errs = [];
@@ -27,6 +28,7 @@ export function validateSteps(steps, { tagIds, alarmIds, states }) {
     if ((s.action === 'alarm' || s.action === 'clearAlarm') && !alarmIds.has(s.id)) { errs.push(p + 'unknown alarm ' + s.id); }
     if (s.action === 'write' && !tagIds.has(s.tag)) { errs.push(p + 'unknown tag ' + s.tag); }
     if (s.action === 'state' && !states.has(s.state)) { errs.push(p + 'unknown state ' + s.state); }
+    if (s.action === 'settings' && (!s.settings || typeof s.settings !== 'object' || Array.isArray(s.settings))) { errs.push(p + 'settings must be an object'); }
   });
   return errs;
 }

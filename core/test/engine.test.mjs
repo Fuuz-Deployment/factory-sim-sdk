@@ -329,3 +329,18 @@ test('array tags keep per-element literal values through updates and edits', () 
   sim.advance(2100);
   assert.deepEqual(sim.get('Regs').value, [5, 6, 7, 8]);
 });
+
+test('scenario steps can change app settings; validateAddress sees the other tags and settings', () => {
+  const seen = [];
+  const validateAddress = (t, ctx) => { seen.push(ctx); return []; };
+  const c = preset(); c.settings = { putGet: true };
+  c.scenarios.push({ id: 'block', steps: [{ atS: 0, action: 'settings', settings: { putGet: false } }, { atS: 5, action: 'settings', settings: { putGet: true } }] });
+  const sim = make(c, { validateAddress });
+  assert.ok(seen.length && Array.isArray(seen[0].tags) && seen[0].settings.putGet === true);
+  sim.addTag({ id: 'Z', dataType: 'bool' });
+  assert.ok(!seen.at(-1).tags.some(t => t.id === 'Z') && seen.at(-1).tags.length === c.tags.length);
+  sim.runScenario('block');
+  assert.equal(sim.cfg.settings.putGet, false);
+  sim.advance(5100);
+  assert.equal(sim.cfg.settings.putGet, true);
+});

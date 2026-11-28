@@ -357,7 +357,7 @@ export class Simulator extends EventEmitter {
   }
 
   _tagCtx(extraIds = []) {
-    return { tagIds: new Set([...this.rts.keys(), ...extraIds]), groups: new Set(this.cfg.groups.map(g => g.id)), validateAddress: this.opts.validateAddress };
+    return { tagIds: new Set([...this.rts.keys(), ...extraIds]), groups: new Set(this.cfg.groups.map(g => g.id)), validateAddress: this.opts.validateAddress, tags: this.cfg.tags, settings: this.cfg.settings };
   }
 
   addTag(t) {
@@ -534,6 +534,7 @@ export class Simulator extends EventEmitter {
         case 'releaseState': this.releaseState(); break;
         case 'run': this.setDevice({ run: 'run' }); break;
         case 'stop': this.setDevice({ run: 'stop' }); break;
+        case 'settings': this.setSettings(s.settings); break;
       }
       this.log.add({ dir: 'info', summary: `scenario ${run.id}: ${s.action}` });
     } catch (e) {

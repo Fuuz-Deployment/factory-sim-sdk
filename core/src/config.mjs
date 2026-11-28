@@ -57,7 +57,8 @@ export function normalizeConfig(c) {
 
 /*
  * Validate one tag. `ctx` = { tagIds: Set (all ids, for follow/deviation), groups: Set,
- * validateAddress?: (tag) => string[] (the app's own address rules) }.
+ * validateAddress?: (tag, { tags, settings }) => string[] (the app's own address rules; `tags` are the
+ * OTHER tags, for overlap checks), tags?: [], settings?: {} }.
  */
 export function validateTag(t, ctx = {}) {
   const errs = [];
@@ -70,7 +71,7 @@ export function validateTag(t, ctx = {}) {
   if (t.range && (+t.range.max < +t.range.min)) { errs.push('range.max must be >= range.min'); }
   errs.push(...validateGenerator(t.generator, ctx.tagIds).map(e => 'generator: ' + e));
   (t.alarms || []).forEach((a, i) => errs.push(...validateLimit(a).map(e => `alarms[${i}]: ` + e)));
-  if (ctx.validateAddress) { errs.push(...(ctx.validateAddress(t) || []).map(e => 'address: ' + e)); }
+  if (ctx.validateAddress) { errs.push(...(ctx.validateAddress(t, { tags: (ctx.tags || []).filter(x => x.id !== t.id), settings: ctx.settings || {} }) || []).map(e => 'address: ' + e)); }
   return errs;
 }
 
@@ -96,7 +97,7 @@ export function validateConfig(cfg, { validateAddress, validateIdentity, validat
 
   const tagIds = new Set();
   for (const t of cfg.tags || []) { if (tagIds.has(t.id)) { add('tags.' + t.id, ['duplicate tag id']); } tagIds.add(t.id); }
-  for (const t of cfg.tags || []) { add('tags.' + (t.id || '?'), validateTag(t, { tagIds, groups, validateAddress })); }
+  for (const t of cfg.tags || []) { add('tags.' + (t.id || '?'), validateTag(t, { tagIds, groups, validateAddress, tags: cfg.tags || [], settings: cfg.settings || {} })); }
 
   const alarmIds = new Set();
   (cfg.alarms || []).forEach((a, i) => {
