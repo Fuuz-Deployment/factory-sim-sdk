@@ -318,3 +318,14 @@ test('app settings: validated, merged or replaced, emitted, exported', () => {
   assert.deepEqual(sim.setSettings({ unitId: 2 }, true), { unitId: 2 });
   assert.deepEqual(sim.exportConfig().settings, { unitId: 2 });
 });
+
+test('array tags keep per-element literal values through updates and edits', () => {
+  const sim = make();
+  sim.addTag({ id: 'Regs', dataType: 'int16', arrayLength: 4, generator: { type: 'manual', value: [1, 2, 3, 4] } });
+  sim.advance(2100);
+  assert.deepEqual(sim.get('Regs').value, [1, 2, 3, 4]);
+  sim.write('Regs', [5, 6, 7, 8], 'ui');
+  sim.updateTag('Regs', { description: 'edited' });
+  sim.advance(2100);
+  assert.deepEqual(sim.get('Regs').value, [5, 6, 7, 8]);
+});

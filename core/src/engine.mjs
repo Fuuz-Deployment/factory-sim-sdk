@@ -104,7 +104,9 @@ export class Simulator extends EventEmitter {
   _addRuntime(t) {
     const rng = this.rng.fork('tag/' + t.id);
     const n = t.arrayLength || 0;
-    const gens = n ? Array.from({ length: n }, (_, i) => makeGenerator(t.generator, rng.fork('el/' + i))) : [makeGenerator(t.generator, rng)];
+    /* array tags: one generator per element; a literal array value seeds each element with its own entry */
+    const elSpec = i => (Array.isArray(t.generator?.value) ? { ...t.generator, value: t.generator.value[i] ?? t.generator.value[t.generator.value.length - 1] } : t.generator);
+    const gens = n ? Array.from({ length: n }, (_, i) => makeGenerator(elSpec(i), rng.fork('el/' + i))) : [makeGenerator(t.generator, rng)];
     const init = t.generator?.value !== undefined ? coerce(t, t.generator.value) : defaultValue(t);
     const rt = { tag: t, gens, rng, value: init, trueValue: init, quality: 'good', ts: this.clock(), nextDue: 0, lastSimT: this.simT ?? 0 };
     this.rts.set(t.id, rt);
@@ -382,7 +384,7 @@ export class Simulator extends EventEmitter {
     const prev = rt.value;
     const fresh = this._addRuntime(tag);
     /* keep the current value when the type still fits, so an edit does not reset a counter */
-    if (rt.tag.dataType === tag.dataType && !!rt.tag.arrayLength === !!tag.arrayLength) { fresh.value = fresh.trueValue = coerce(tag, prev); for (const g of fresh.gens) { g.set(Array.isArray(prev) ? prev[0] : prev); } this.values[id] = fresh.value; }
+    if (rt.tag.dataType === tag.dataType && !!rt.tag.arrayLength === !!tag.arrayLength) { fresh.value = fresh.trueValue = coerce(tag, prev); fresh.gens.forEach((g, i) => g.set(Array.isArray(fresh.value) ? fresh.value[i] : fresh.value)); this.values[id] = fresh.value; }
     this.alarms.dropTag(id);
     this.emit('structure', { op: 'update', tag, prev: rt.tag });
     this._changed();
