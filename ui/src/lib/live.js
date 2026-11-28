@@ -1,0 +1,104 @@
+/*
+ * live.js — the API client and the live state hook.
+ *
+ * useLive() opens /ws, takes the hello snapshot, and applies every event to one state object:
+ *   { connected, meta, device, tags: [..], alarms: { active, catalog }, faults: { active, random },
+ *     scenarios: { defined, running }, clients, groups, model, log: [..] }
+ * Tag history for sparklines is kept outside React state (historyRef) to avoid re-rendering on it.
+ */
+import { useEffect, useReducer, useRef } from 'react';
+
+export async function api(method, path, body, type = 'application/json') {
+  const r = await fetch(path, {
+    method,
+    headers: body !== undefined ? { 'content-type': type } : {},
+    body: body === undefined ? undefined : (type === 'application/json' ? JSON.stringify(body) : body)
+  });
+  const text = await r.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+  if (!r.ok) {
+    const e = new Error(json?.error || r.statusText);
+    e.details = json?.details; e.status = r.status;
+    throw e;
+  }
+  return json;
+}
+
+const HISTORY = 60;
+const LOG_MAX = 1000;
+
+function reducer(s, a) {
+  switch (a.type) {
+    case 'connected': return { ...s, connected: a.value };
+    case 'hello': return { ...s, ...fromSnapshot(a.snapshot), meta: a.meta, log: s.log };
+    case 'snapshot': return { ...s, ...fromSnapshot(a.snapshot) };
+    case 'values': {
+      const idx = new Map(s.tags.map((t, i) => [t.id, i]));
+      const tags = s.tags.slice();
+      for (const v of a.data) { const i = idx.get(v.id); if (i !== undefined) { tags[i] = { ...tags[i], value: v.value, quality: v.quality, ts: v.ts }; } }
+      return { ...s, tags };
+    }
+    case 'structure': {
+      if (a.data.op === 'reload' && a.snapshot) { return { ...s, ...fromSnapshot(a.snapshot) }; }
+      const t = a.data.tag;
+      if (!t) { return s; }
+      if (a.data.op === 'add') { return { ...s, tags: [...s.tags, t] }; }
+      if (a.data.op === 'update') { return { ...s, tags: s.tags.map(x => (x.id === t.id ? { ...x, ...t } : x)) }; }
+      if (a.data.op === 'remove') { return { ...s, tags: s.tags.filter(x => x.id !== t.id) }; }
+      return s;
+    }
+    case 'device': return { ...s, device: a.data };
+    case 'alarm': return { ...s, alarms: { ...s.alarms, active: a.active } };
+    case 'fault': return { ...s, faults: { ...s.faults, active: a.active } };
+    case 'scenario': return { ...s, scenarios: { ...s.scenarios, running: a.running } };
+    case 'client': return { ...s, clients: a.clients };
+    case 'log': { const log = s.log.length >= LOG_MAX ? s.log.slice(-LOG_MAX + 1) : s.log.slice(); log.push(a.data); return { ...s, log }; }
+    case 'clearLog': return { ...s, log: [] };
+    default: return s;
+  }
+}
+
+function fromSnapshot(sn) {
+  return {
+    device: sn.device, tags: sn.tags, groups: sn.groups, model: sn.model,
+    alarms: sn.alarms, faults: sn.faults, scenarios: sn.scenarios, clients: sn.clients, app: sn.app
+  };
+}
+
+const INITIAL = { connected: false, meta: null, device: null, tags: [], groups: [], model: null, alarms: { active: [], catalog: [] }, faults: { active: [], random: [] }, scenarios: { defined: [], running: [] }, clients: [], log: [] };
+
+export function useLive() {
+  const [state, dispatch] = useReducer(reducer, INITIAL);
+  const historyRef = useRef(new Map());
+
+  useEffect(() => {
+    let ws, stop = false, retry = null;
+    const push = (id, value) => {
+      const n = typeof value === 'number' ? value : (typeof value === 'boolean' ? (value ? 1 : 0) : NaN);
+      if (!Number.isFinite(n)) { return; }
+      const h = historyRef.current.get(id) || [];
+      h.push(n); if (h.length > HISTORY) { h.shift(); }
+      historyRef.current.set(id, h);
+    };
+    const connect = () => {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => dispatch({ type: 'connected', value: true });
+      ws.onclose = () => { dispatch({ type: 'connected', value: false }); if (!stop) { retry = setTimeout(connect, 1500); } };
+      ws.onmessage = ev => {
+        const m = JSON.parse(ev.data);
+        if (m.type === 'hello') { for (const t of m.snapshot.tags) { push(t.id, t.value); } dispatch({ type: 'hello', meta: m.meta, snapshot: m.snapshot }); return; }
+        if (m.type === 'values') { for (const v of m.data) { push(v.id, v.value); } }
+        if (m.type === 'config') { return; }
+        dispatch(m);
+      };
+    };
+    connect();
+    return () => { stop = true; clearTimeout(retry); ws?.close(); };
+  }, []);
+
+  /* the snapshot is re-read after edits the WebSocket does not carry in full (groups, catalogs, scenarios) */
+  const refresh = async () => dispatch({ type: 'snapshot', snapshot: await api('GET', '/api/snapshot') });
+  return { state, historyRef, refresh, clearLog: () => dispatch({ type: 'clearLog' }) };
+}

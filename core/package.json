@@ -1,0 +1,16 @@
+{
+  "name": "@plant-sim/sim-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared engine for the plant-sim equipment simulators: tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence.",
+  "main": "src/index.mjs",
+  "exports": { ".": "./src/index.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

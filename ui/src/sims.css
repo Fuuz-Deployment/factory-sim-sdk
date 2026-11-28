@@ -1,0 +1,67 @@
+/* Additions for the equipment-simulator config UI, on top of theme.css (copied from the plant-sim console). */
+:root { --sim-banner-height: 0px; }
+/* wide tables scroll inside their card, never the page */
+.card { min-width: 0; }
+.card > div { overflow-x: auto; }
+.content { min-width: 0; }
+.grid2 > *, .stack > * { min-width: 0; }
+table.dense td.nowrap { white-space: nowrap; }
+.dialog .table-wrap { overflow-x: auto; }
+
+.topbar .device-name { font-size: 18px; font-weight: 400; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--text-3); }
+.dot.ok { background: var(--st-Running); }
+.dot.bad { background: var(--st-Fault); }
+.dot.warn { background: var(--st-Starved); }
+.state-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 500; color: #fff; background: var(--st-Idle); }
+.state-chip[data-state="Running"], .state-chip[data-state="Execute"], .state-chip[data-state="ACTIVE"] { background: var(--st-Running); }
+.state-chip[data-state="Fault"], .state-chip[data-state="Aborted"], .state-chip[data-state="Faulted"] { background: var(--st-Fault); }
+.state-chip[data-state="Idle"], .state-chip[data-state="Stopped"] { background: var(--st-Idle); }
+.state-chip[data-state="Maintenance"] { background: var(--st-Maintenance); }
+.state-chip[data-state="Held"], .state-chip[data-state="Starved"] { background: var(--st-Starved); }
+.badge.run  { color: var(--ok); background: var(--ok-soft); }
+.badge.stop { color: var(--bad); background: var(--bad-soft); }
+.badge.warn { color: var(--warn); background: var(--warn-soft); }
+.badge.bad  { color: var(--bad); background: var(--bad-soft); }
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--s3); align-items: start; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s2) var(--s3); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px var(--s3); }
+.form-grid .wide { grid-column: 1 / -1; }
+.input.mono, textarea.input { font-family: var(--mono); font-size: 12px; }
+textarea.input { width: 100%; min-height: 120px; resize: vertical; padding: 8px 10px; }
+.input.num-in { width: 110px; }
+.input.full, .select.full { width: 100%; }
+
+.dialog.wide { width: min(980px, 100%); }
+.dialog .body { color: var(--text); }
+.dialog .errors { margin: 0; padding: 10px var(--s3) 10px 28px; background: var(--bad-soft); border-left: 3px solid var(--bad); border-radius: var(--radius); font-size: 12px; }
+
+table.dense td.v { font-family: var(--mono); font-size: 12px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+table.dense td.actions { white-space: nowrap; text-align: right; }
+table.dense tr.q-bad td.v { color: var(--bad); }
+table.dense tr.q-uncertain td.v { color: var(--warn); }
+table.dense tr.faulted td:first-child { box-shadow: inset 3px 0 0 var(--st-Starved); }
+.spark { display: block; }
+.spark path { fill: none; stroke: var(--series-0); stroke-width: 1.5; }
+
+.sev { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 22px; padding: 0 8px; border-radius: var(--radius); font-size: 11px; font-weight: 500; font-family: var(--mono); }
+.sev.s4 { background: var(--st-Fault); color: #fff; }
+.sev.s3 { background: var(--bad-soft); color: var(--bad); }
+.sev.s2 { background: var(--warn-soft); color: var(--warn); }
+.sev.s1 { background: var(--surface-3); color: var(--text-2); }
+
+.log { font-family: var(--mono); font-size: 12px; max-height: 70vh; overflow: auto; background: var(--surface-2); border-radius: var(--radius); }
+.log .e { display: grid; grid-template-columns: 96px 46px 52px 1fr; gap: var(--s2); padding: 3px var(--s2); border-bottom: 1px solid var(--border); }
+.log .e .d { color: var(--text-3); }
+.log .e.in .d { color: var(--info); } .log .e.out .d { color: var(--ok); } .log .e.error .d { color: var(--bad); }
+.log .e .detail { grid-column: 4; color: var(--text-3); white-space: pre-wrap; word-break: break-all; }
+
+.endpoint { display: flex; align-items: center; gap: var(--s2); font-family: var(--mono); font-size: 12px; padding: 6px 10px; background: var(--surface-2); border-radius: var(--radius); }
+.endpoint .k { font-family: var(--font); color: var(--text-3); min-width: 80px; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--s3); font-size: 13px; }
+.kv .k { color: var(--text-3); }
+.toast { position: fixed; right: var(--s4); bottom: var(--s4); z-index: 80; max-width: 520px; }
+.state-buttons { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.state-buttons .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.sub-row td { background: var(--surface-2); }

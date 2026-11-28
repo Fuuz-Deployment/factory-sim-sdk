@@ -1,0 +1,32 @@
+# Template app. Runs alone:   docker compose -f apps/_template/docker-compose.yml up -d --build   (from sims/)
+# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+#
+# Every app's compose file declares the same `plant-floor` network (identical definitions merge
+# when the root compose includes them). Each device gets a static IP and listens on its REAL
+# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+
+services:
+  template:
+    profiles: ["template"]
+    build: { context: ../.., dockerfile: apps/_template/Dockerfile }
+    image: plant-sim/template:0.1.0
+    hostname: template
+    environment:
+      PRESET: ${TEMPLATE_PRESET:-example-device}
+      DEVICE_NAME: ${TEMPLATE_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${TEMPLATE_ADVERTISE_HOST:-localhost}
+    ports:
+      - "${TEMPLATE_UI_PORT:-7090}:8080"        # config UI + control API
+      - "${TEMPLATE_PROTOCOL_PORT:-7091}:7000"  # the template protocol
+    volumes: ["template-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.250 }
+    restart: unless-stopped
+
+volumes:
+  template-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }
