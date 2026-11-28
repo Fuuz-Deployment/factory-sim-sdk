@@ -62,7 +62,19 @@ export class Simulator extends EventEmitter {
   /* ── loading ─────────────────────────────────────────────────────────────────────────── */
 
   validate(cfg) {
-    return validateConfig(cfg, { validateAddress: this.opts.validateAddress, validateIdentity: this.opts.validateIdentity });
+    return validateConfig(cfg, { validateAddress: this.opts.validateAddress, validateIdentity: this.opts.validateIdentity, validateSettings: this.opts.validateSettings });
+  }
+
+  /* App-defined settings (payload style, word order, security…). Emits 'settings' { settings, prev }. */
+  setSettings(patch, replace = false) {
+    const next = replace ? { ...(patch || {}) } : { ...this.cfg.settings, ...(patch || {}) };
+    const errs = this.validate({ ...this.cfg, settings: next });
+    if (errs.length) { throw httpError(400, errs.map(e => e.path + ': ' + e.message).join('; '), errs); }
+    const prev = this.cfg.settings;
+    this.cfg.settings = next;
+    this.emit('settings', { settings: next, prev });
+    this._changed();
+    return next;
   }
 
   load(config, first = false) {
@@ -285,7 +297,7 @@ export class Simulator extends EventEmitter {
       alarms: { active: this.alarms.list(), catalog: this.cfg.alarms },
       faults: { active: this.faults.list(), random: this.cfg.randomFaults },
       scenarios: { defined: this.cfg.scenarios, running: this.scenarios.list(this.simT) },
-      model: this.cfg.model, clients: this.clients.list()
+      model: this.cfg.model, settings: this.cfg.settings, clients: this.clients.list()
     };
   }
 

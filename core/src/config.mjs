@@ -10,6 +10,7 @@
  *   alarms:  [ { id, code, text, severity, category } ]       (catalog)
  *   scenarios: [ { id, name, description, steps: [ … ] } ]    (scenarios.mjs)
  *   randomFaults: [ { type, target, params, mtbfS, durationS, enabled } ]
+ *   settings: { … }                                           app-defined (opts.validateSettings checks it)
  * }
  * tag = { id, name, description, dataType, arrayLength?, maxLength?, unit, range: {min,max},
  *         writable, updateMs?, group?, generator, noise: {sigma}, decimals, alarms: [], address: {} }
@@ -50,6 +51,7 @@ export function normalizeConfig(c) {
   cfg.alarms = Array.isArray(cfg.alarms) ? cfg.alarms : [];
   cfg.scenarios = Array.isArray(cfg.scenarios) ? cfg.scenarios : [];
   cfg.randomFaults = Array.isArray(cfg.randomFaults) ? cfg.randomFaults : [];
+  cfg.settings = cfg.settings && typeof cfg.settings === 'object' && !Array.isArray(cfg.settings) ? cfg.settings : {};
   return cfg;
 }
 
@@ -73,7 +75,7 @@ export function validateTag(t, ctx = {}) {
 }
 
 /* Returns [{ path, message }]; empty = valid. */
-export function validateConfig(cfg, { validateAddress, validateIdentity } = {}) {
+export function validateConfig(cfg, { validateAddress, validateIdentity, validateSettings } = {}) {
   const errs = [];
   const add = (path, list) => list.forEach(message => errs.push({ path, message }));
   const d = cfg.device || {};
@@ -82,6 +84,7 @@ export function validateConfig(cfg, { validateAddress, validateIdentity } = {}) 
   if (!(+d.timeFactor > 0)) { add('device.timeFactor', ['timeFactor must be > 0']); }
   if (!['run', 'stop'].includes(d.run)) { add('device.run', ['run must be "run" or "stop"']); }
   if (validateIdentity) { add('device.identity', validateIdentity(d.identity || {}) || []); }
+  if (validateSettings) { add('settings', validateSettings(cfg.settings || {}, cfg) || []); }
 
   const groups = new Set();
   (cfg.groups || []).forEach((g, i) => {

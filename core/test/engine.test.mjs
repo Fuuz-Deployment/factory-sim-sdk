@@ -305,3 +305,16 @@ test('import replace and invalid config are rejected cleanly', () => {
   assert.throws(() => sim.importConfig(bad), e => e.status === 400 && Array.isArray(e.details));
   assert.equal(sim.tags().length, 1, 'a rejected import leaves the running config alone');
 });
+
+test('app settings: validated, merged or replaced, emitted, exported', () => {
+  const validateSettings = s => (s.wordOrder && !['lowFirst', 'highFirst'].includes(s.wordOrder) ? ['wordOrder must be lowFirst or highFirst'] : []);
+  const c = preset(); c.settings = { wordOrder: 'lowFirst', unitId: 1 };
+  const sim = make(c, { validateSettings });
+  let ev = null;
+  sim.on('settings', e => { ev = e; });
+  assert.deepEqual(sim.setSettings({ wordOrder: 'highFirst' }), { wordOrder: 'highFirst', unitId: 1 });
+  assert.equal(ev.prev.wordOrder, 'lowFirst');
+  assert.throws(() => sim.setSettings({ wordOrder: 'middle' }), e => e.status === 400);
+  assert.deepEqual(sim.setSettings({ unitId: 2 }, true), { unitId: 2 });
+  assert.deepEqual(sim.exportConfig().settings, { unitId: 2 });
+});

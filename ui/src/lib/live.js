@@ -49,6 +49,7 @@ function reducer(s, a) {
       return s;
     }
     case 'device': return { ...s, device: a.data };
+    case 'settings': return { ...s, settings: a.data };
     case 'alarm': return { ...s, alarms: { ...s.alarms, active: a.active } };
     case 'fault': return { ...s, faults: { ...s.faults, active: a.active } };
     case 'scenario': return { ...s, scenarios: { ...s.scenarios, running: a.running } };
@@ -61,7 +62,7 @@ function reducer(s, a) {
 
 function fromSnapshot(sn) {
   return {
-    device: sn.device, tags: sn.tags, groups: sn.groups, model: sn.model,
+    device: sn.device, tags: sn.tags, groups: sn.groups, model: sn.model, settings: sn.settings || {},
     alarms: sn.alarms, faults: sn.faults, scenarios: sn.scenarios, clients: sn.clients, app: sn.app
   };
 }

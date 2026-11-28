@@ -56,6 +56,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI }
     app: sim.app,
     addressFields: meta.addressFields || [],
     identityFields: meta.identityFields || [],
+    settingsFields: meta.settingsFields || [],
     endpoints: typeof meta.endpoints === 'function' ? meta.endpoints(sim) : (meta.endpoints || []),
     notes: meta.notes || null,
     dataTypes: Object.keys(DATA_TYPES), qualities: QUALITIES,
@@ -74,6 +75,8 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI }
   route('POST', '/api/device/state', ({ body }) => (body.release ? sim.releaseState() : sim.setState(body.state, body.hold !== false)));
   route('GET', '/api/model', () => sim.cfg.model);
   route('PUT', '/api/model', ({ body }) => sim.setModel(body));
+  route('GET', '/api/settings', () => sim.cfg.settings);
+  route('PUT', '/api/settings', ({ body, q }) => sim.setSettings(body, q.get('replace') === '1'));
   route('GET', '/api/groups', () => sim.cfg.groups);
   route('PUT', '/api/groups', ({ body }) => sim.setGroups(Array.isArray(body) ? body : body.groups));
 
@@ -199,6 +202,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI }
     values: onValues,
     structure: e => broadcast({ type: 'structure', data: { op: e.op, tag: e.tag ? sim.tagView(e.tag.id) ?? e.tag : null }, snapshot: e.op === 'reload' ? sim.snapshot() : undefined }),
     device: e => broadcast({ type: 'device', data: e.device, changed: e.changed }),
+    settings: e => broadcast({ type: 'settings', data: e.settings }),
     alarm: e => broadcast({ type: 'alarm', data: e, active: sim.alarms.list() }),
     fault: e => broadcast({ type: 'fault', data: e, active: sim.faults.list() }),
     scenario: e => broadcast({ type: 'scenario', data: e, running: sim.scenarios.list(sim.simT) }),

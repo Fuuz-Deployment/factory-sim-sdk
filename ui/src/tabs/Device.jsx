@@ -1,6 +1,48 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/live.js';
-import { Card, Field, PageHead, Segmented, useAction, fmtDuration } from '../components.jsx';
+import { Card, Errors, Field, PageHead, Segmented, useAction, fmtDuration } from '../components.jsx';
+
+/*
+ * App-defined settings (meta.settingsFields: [{ key, label, type: text|number|select|bool, options, hint }]),
+ * plus a JSON editor for everything (nested settings such as per-device options).
+ */
+function Settings({ state, notify, onError }) {
+  const fields = state.meta.settingsFields || [];
+  const [form, setForm] = useState(state.settings || {});
+  const [json, setJson] = useState(null);
+  const [err, setErr] = useState(null);
+  useEffect(() => { setForm(state.settings || {}); }, [JSON.stringify(state.settings)]);
+  if (!fields.length && !Object.keys(state.settings || {}).length) { return null; }
+  const save = async body => {
+    try { setErr(null); await api('PUT', '/api/settings' + (json !== null ? '?replace=1' : ''), body); setJson(null); notify('Settings saved'); } catch (e) { setErr(e); onError?.(e); }
+  };
+  const dirty = JSON.stringify(form) !== JSON.stringify(state.settings || {});
+  return (
+    <Card title="Protocol settings" hint="Options this simulator adds on top of the common ones."
+      right={<button className="btn text small" onClick={() => setJson(json === null ? JSON.stringify(state.settings || {}, null, 2) : null)}>{json === null ? 'Edit as JSON' : 'Back to form'}</button>}>
+      <div className="stack">
+        {json === null ? (
+          <div className="form-grid">
+            {fields.map(f => (
+              <Field key={f.key} label={f.label} hint={f.hint}>
+                {f.type === 'select'
+                  ? <select className="select" value={form[f.key] ?? ''} onChange={e => setForm({ ...form, [f.key]: e.target.value })}>{(f.options || []).map(o => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}</select>
+                  : f.type === 'bool'
+                    ? <label className="switch"><input type="checkbox" checked={!!form[f.key]} onChange={e => setForm({ ...form, [f.key]: e.target.checked })} /> {form[f.key] ? 'On' : 'Off'}</label>
+                    : <input className={'input' + (f.mono ? ' mono' : '')} type={f.type === 'number' ? 'number' : 'text'} value={form[f.key] ?? ''} onChange={e => setForm({ ...form, [f.key]: f.type === 'number' ? (e.target.value === '' ? undefined : +e.target.value) : e.target.value })} />}
+              </Field>
+            ))}
+            {!fields.length && <span className="muted">Edit these as JSON.</span>}
+          </div>
+        ) : <textarea className="input" style={{ minHeight: 220 }} value={json} onChange={e => setJson(e.target.value)} spellCheck={false} />}
+        <div className="row">
+          <button className="btn primary small" disabled={json === null && !dirty} onClick={() => { if (json === null) { save(form); } else { try { save(JSON.parse(json)); } catch (e) { setErr(e); } } }}>Save settings</button>
+        </div>
+        <Errors error={err} />
+      </div>
+    </Card>
+  );
+}
 
 /* Device identity (rename = the identity the protocol reports), run control, state model, rates. */
 export default function Device({ state, refresh, notify, onError }) {
@@ -77,6 +119,8 @@ export default function Device({ state, refresh, notify, onError }) {
             </div>
           </div>
         </Card>
+
+        <Settings state={state} notify={notify} onError={onError} />
 
         <Card title="Rates" hint="Real-time update cadence. Time acceleration speeds up the process, not the update rate.">
           <div className="stack">
