@@ -10,6 +10,8 @@ const target = process.env.SIM_URL || 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [react()],
+  /* the vendored shared-ui kit pins its MUI imports (@mui/material@5.18.0/Box), as the Fuuz sandbox bundler needs */
+  resolve: { alias: [{ find: /^@mui\/material@5\.18\.0\/(.*)$/, replacement: '@mui/material/$1' }] },
   server: {
     host: process.env.VITE_HOST || '127.0.0.1',
     port: Number(process.env.VITE_PORT || 5180),

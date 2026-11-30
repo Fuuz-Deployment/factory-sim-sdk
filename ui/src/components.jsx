@@ -1,69 +1,140 @@
 import React, { useEffect, useState } from 'react';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Switch from '@mui/material/Switch';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import { SurfaceCard, MetricGrid, KpiTile, StatCard, CalloutBanner, Sparkline as KitSparkline } from './kit/components/Cards';
+import { Pill, StatusPill as KitStatusPill } from './kit/components/Pill';
+import { StatusDot, StatusBadge } from './kit/components/Status';
+import { SegmentedControl, TreeView } from './kit/components/Navigation';
+import { EmptyState, ProgressBar, InlineStatus } from './kit/components/Feedback';
+import { CopyButton, RelativeTime } from './kit/components/Data';
+import { ConfirmDialog, PendingButton } from './kit/components/Dialogs';
+import { SplitPane } from './kit/components/Panels';
+import { Icon } from './kit/components/icons';
 
-/* Small building blocks (plain CSS from theme.css + sims.css). */
+/*
+ * The simulator's building blocks: the shared-ui kit (./kit, vendored from D:\dev\shared-ui) plus thin
+ * wrappers that keep the page code short. Colours come from the kit's --mes-* tokens, so light and dark
+ * both follow the KitTheme mode.
+ */
+export { SurfaceCard, MetricGrid, KpiTile, StatCard, CalloutBanner, Pill, StatusDot, StatusBadge, SegmentedControl, TreeView, EmptyState, ProgressBar, InlineStatus, CopyButton, RelativeTime, ConfirmDialog, PendingButton, SplitPane, Icon };
 
-export const Badge = ({ kind = 'neutral', children, title }) => <span className={'badge ' + kind} title={title}>{children}</span>;
+/* status words -> kit tones */
+const TONE = { run: 'ok', ok: 'ok', bound: 'ok', existing: 'ok', stop: 'error', bad: 'error', alarm: 'error', warn: 'warning', proposed: 'warning', mock: 'warning', info: 'info', mes: 'info', active: 'info', neutral: 'neutral', auto: 'neutral', unbound: 'neutral' };
+export const Badge = ({ kind = 'neutral', children, title }) => <span title={title}><Pill tone={TONE[kind] || 'neutral'} size="sm">{children}</Pill></span>;
+/* a status pill from a free-text state (Running, Faulted, Starved…), toned by the kit's toneFor */
+export const StatePill = ({ state, label, size = 'sm' }) => <KitStatusPill status={state} label={label ?? state} size={size} />;
 
-export function Banner({ kind = 'info', children }) {
-  return <div className={'banner ' + kind} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>;
+const BANNER = { error: 'error', warn: 'warning', ok: 'success', info: 'info' };
+export function Banner({ kind = 'info', title, children, action }) {
+  return <CalloutBanner tone={BANNER[kind] || 'info'} title={title} action={action}>{children}</CalloutBanner>;
 }
 
-export function Card({ title, hint, right, children, pad = true }) {
+/* A section card that fills its grid cell, so cards in a row line up. */
+export function Card({ title, hint, right, children, pad = true, sx }) {
   return (
-    <section className="card">
-      {(title || right) && (
-        <div className="card-head">
-          {title && <h2>{title}</h2>}
-          {hint && <span className="hint">{hint}</span>}
-          {right && <div className="right">{right}</div>}
-        </div>
-      )}
-      <div className={pad ? 'card-pad' : ''}>{children}</div>
-    </section>
+    <SurfaceCard title={title} subtitle={hint} actions={right} flush={!pad} sx={{ height: '100%', ...sx }}>
+      {children}
+    </SurfaceCard>
   );
 }
 
+/* Equal-height card grid; `Span` children take two columns once there is room for three. */
+export function CardGrid({ children, min = 380, sx }) {
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`, gap: 2, alignItems: 'stretch', containerType: 'inline-size', ...sx }}>
+      {children}
+    </Box>
+  );
+}
+export const Span = ({ children, cols = 2 }) => (
+  <Box sx={{ minWidth: 0, [`@container (min-width: ${380 * 3 + 32}px)`]: { gridColumn: `span ${cols}` } }}>{children}</Box>
+);
+
+/* The page's toolbar: the title is in the app bar (as in Fuuz), so a page opens with its actions and description. */
 export function PageHead({ title, question, actions }) {
   return (
-    <div className="page-head">
-      <div><h1>{title}</h1>{question && <div className="question">{question}</div>}</div>
-      {actions && <div className="actions">{actions}</div>}
-    </div>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 48, mb: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
+      <Typography component="h2" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{title}</Typography>
+      {question && <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 320px', minWidth: 0 }}>{question}</Typography>}
+      {actions && <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flex: 'none', ml: 'auto', flexWrap: 'wrap' }}>{actions}</Box>}
+    </Box>
   );
 }
 
+/* Buttons: primary = contained, default = outlined, text = text, danger = contained error. */
+export function Btn({ kind, small, children, ...rest }) {
+  const p = kind === 'primary' ? { variant: 'contained', color: 'primary' } : kind === 'text' ? { variant: 'text' } : kind === 'danger' ? { variant: 'contained', color: 'error' } : { variant: 'outlined' };
+  return <Button size={small ? 'small' : 'medium'} {...p} {...rest}>{children}</Button>;
+}
+
+export const MONO = { fontFamily: 'var(--mes-font-mono, "Roboto Mono", ui-monospace, monospace)', fontSize: 12.5 };
+
+export function TextIn({ label, hint, value, onChange, type = 'text', mono, width, sx, inputProps, ...rest }) {
+  return (
+    <TextField size="small" fullWidth={!width} label={label} helperText={hint} type={type} value={value ?? ''} onChange={onChange}
+      InputLabelProps={{ shrink: true }} inputProps={{ ...(mono ? { style: MONO } : {}), ...inputProps }} sx={{ ...(width ? { width } : {}), ...sx }} {...rest} />
+  );
+}
+
+/* options: strings, or { value, label } */
+export function SelectIn({ label, hint, value, onChange, options = [], blank, width, sx, ...rest }) {
+  return (
+    <TextField select size="small" fullWidth={!width} label={label} helperText={hint} value={value ?? ''} onChange={onChange} InputLabelProps={{ shrink: true }} sx={{ ...(width ? { width } : {}), ...sx }} {...rest}>
+      {blank && <MenuItem value=""><em>—</em></MenuItem>}
+      {options.map(o => { const v = o?.value ?? o; return <MenuItem key={String(v)} value={v}>{o?.label ?? o}</MenuItem>; })}
+    </TextField>
+  );
+}
+
+export function Toggle({ label, checked, onChange, ...rest }) {
+  return <FormControlLabel control={<Switch size="small" checked={!!checked} onChange={onChange} {...rest} />} label={label} componentsProps={{ typography: { fontSize: 13 } }} />;
+}
+
+export function JsonArea({ value, onChange, minRows = 8, label }) {
+  return <TextField multiline fullWidth minRows={minRows} label={label} value={value} onChange={onChange} InputLabelProps={{ shrink: true }} inputProps={{ spellCheck: false, style: MONO }} />;
+}
+
+export function FormGrid({ children, min = 200 }) {
+  return <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`, gap: 2, alignItems: 'start' }}>{children}</Box>;
+}
+export const Wide = ({ children }) => <Box sx={{ gridColumn: '1 / -1' }}>{children}</Box>;
+
+/* a caption label above any child (for controls that are not text fields) */
 export function Field({ label, children, wide, hint }) {
   return (
-    <div className={'field' + (wide ? ' wide' : '')}>
-      <label>{label}</label>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0, ...(wide ? { gridColumn: '1 / -1' } : {}) }}>
+      <Typography variant="caption" color="text.secondary">{label}</Typography>
       {children}
-      {hint && <span className="faint" style={{ fontSize: 11 }}>{hint}</span>}
-    </div>
+      {hint && <Typography variant="caption" color="text.secondary" sx={{ fontSize: 11 }}>{hint}</Typography>}
+    </Box>
   );
 }
 
+export function SectionTitle({ children, sx }) {
+  return <Typography variant="overline" component="div" color="text.secondary" sx={{ mt: 2, mb: 0.5, display: 'block', ...sx }}>{children}</Typography>;
+}
+
+/* kit SegmentedControl with the old { value, label } options shape */
 export function Segmented({ value, options, onChange, label }) {
-  return (
-    <div className="segmented" role="group" aria-label={label}>
-      {options.map(o => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)} title={o.title}>{o.label}</button>)}
-    </div>
-  );
+  return <SegmentedControl aria-label={label} size="sm" value={value} onChange={onChange} options={options.map(o => ({ value: o.value, label: o.title ? <span title={o.title}>{o.label}</span> : o.label }))} />;
 }
 
 export function Modal({ title, children, onClose, foot, wide }) {
-  useEffect(() => {
-    const k = e => { if (e.key === 'Escape') { onClose(); } };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
   return (
-    <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) { onClose(); } }}>
-      <div className={'dialog' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
-        <div className="body">{children}</div>
-        {foot && <div className="foot">{foot}</div>}
-      </div>
-    </div>
+    <Dialog open onClose={onClose} maxWidth={wide ? 'lg' : 'sm'} fullWidth>
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{children}</DialogContent>
+      {foot && <DialogActions sx={{ px: 3, py: 1.5 }}>{foot}</DialogActions>}
+    </Dialog>
   );
 }
 
@@ -72,7 +143,7 @@ export function Errors({ error }) {
   const list = Array.isArray(error.details) && error.details.length
     ? error.details.map(d => (typeof d === 'string' ? d : `${d.path}: ${d.message}`))
     : [error.message];
-  return <ul className="errors">{list.map((m, i) => <li key={i}>{m}</li>)}</ul>;
+  return <CalloutBanner tone="error">{list.length === 1 ? list[0] : <Box component="ul" sx={{ m: 0, pl: 2 }}>{list.map((m, i) => <li key={i}>{m}</li>)}</Box>}</CalloutBanner>;
 }
 
 /* Run an async action with a busy flag and an error. */
@@ -86,12 +157,8 @@ export function useAction(onError) {
 }
 
 export function Sparkline({ values, width = 90, height = 22 }) {
-  if (!values || values.length < 2) { return <svg className="spark" width={width} height={height} aria-hidden="true" />; }
-  let min = Infinity, max = -Infinity;
-  for (const v of values) { if (v < min) { min = v; } if (v > max) { max = v; } }
-  const span = max - min || 1;
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${(i / (values.length - 1) * (width - 2) + 1).toFixed(1)},${(height - 2 - (v - min) / span * (height - 4)).toFixed(1)}`).join('');
-  return <svg className="spark" width={width} height={height} aria-hidden="true"><path d={d} /></svg>;
+  if (!values || values.length < 2) { return <Box component="span" sx={{ display: 'inline-block', width, height }} />; }
+  return <KitSparkline data={values} width={width} height={height} fill={false} />;
 }
 
 /* ISA-18.2-ish severity bucket from a 1..1000 severity. */
@@ -99,7 +166,8 @@ export function Severity({ value }) {
   const v = +value || 0;
   const b = v >= 900 ? 4 : v >= 700 ? 3 : v >= 400 ? 2 : 1;
   const label = ['', 'Low', 'Medium', 'High', 'Critical'][b];
-  return <span className={'sev s' + b} title={'Severity ' + v}>{label}</span>;
+  const tone = ['', 'neutral', 'warning', 'error', 'error'][b];
+  return <span title={'Severity ' + v}><Pill tone={tone} variant={b === 4 ? 'solid' : 'soft'} size="sm">{label}</Pill></span>;
 }
 
 export const fmtValue = (v, t) => {
@@ -110,6 +178,7 @@ export const fmtValue = (v, t) => {
     return Number.isInteger(v) ? String(v) : v.toPrecision(6).replace(/\.?0+$/, '');
   }
   if (typeof v === 'boolean') { return v ? 'true' : 'false'; }
+  if (typeof v === 'object') { return JSON.stringify(v); }
   return String(v);
 };
 
@@ -129,3 +198,5 @@ export function parseLoose(s) {
 }
 
 export function download(url) { const a = document.createElement('a'); a.href = url; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
+
+export function useTick(ms = 1000) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set(x => x + 1), ms); return () => clearInterval(t); }, [ms]); }

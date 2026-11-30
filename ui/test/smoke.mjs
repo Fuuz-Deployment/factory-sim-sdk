@@ -25,7 +25,7 @@ try {
   const font = cssText.match(/url\((\/assets\/[^)]+\.woff2)\)/)?.[1];
   assert.ok(font, 'fonts bundled');
   assert.equal((await fetch(base + font)).status, 200);
-  assert.equal((await fetch(base + '/sim.svg')).status, 200);
+  assert.equal((await fetch(base + '/fuuz.svg')).status, 200);
   /* deep links fall back to index.html */
   assert.match(await (await fetch(base + '/tags')).text(), /<div id="root">/);
   console.log('ui smoke: ok');

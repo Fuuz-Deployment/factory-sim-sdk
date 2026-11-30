@@ -5,8 +5,6 @@ import '@fontsource/roboto/latin-300.css';
 import '@fontsource/roboto/latin-400.css';
 import '@fontsource/roboto/latin-500.css';
 import '@fontsource/roboto-mono/latin-400.css';
-import './theme.css';
-import './sims.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(<App />);

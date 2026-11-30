@@ -1,11 +1,25 @@
 import React, { useEffect, useState } from 'react';
+import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
 import { api } from '../lib/live.js';
-import { Card, Errors, Field, PageHead, fmtAgo, parseLoose, useAction } from '../components.jsx';
+import { DenseTable } from '../kit/tables/DenseTable';
+import { Btn, Card, CardGrid, EmptyState, Errors, FormGrid, MONO, PageHead, SelectIn, TextIn, fmtAgo, parseLoose, useAction } from '../components.jsx';
 
 const PARAM_HINTS = {
   ms: 'reply delay', jitterMs: '± random', upS: 'seconds up', downS: 'seconds down', rate: '0..1 of requests',
   value: 'number', ratePerS: 'units per simulated s', probability: '0..1 per update', magnitude: '± size', sigma: 'σ', quality: 'bad or uncertain'
 };
+const QUICK = [
+  ['powerOff', 'Power off'], ['commLoss', 'Comm loss'], ['refuse', 'Refuse connections'], ['latency', 'Slow replies (1.5 s)', { ms: 1500, jitterMs: 500 }],
+  ['flap', 'Flapping link', { upS: 10, downS: 5 }], ['protocolError', '30 % error replies', { rate: 0.3 }], ['notRunning', 'Controller not running']
+];
+const tableH = (n, max = 10) => 32 + Math.max(2, Math.min(n, max)) * 32 + 44;
 
 /* Inject / clear faults, and the random (MTBF) fault schedule. */
 export default function Faults({ state, refresh, notify, onError }) {
@@ -33,63 +47,54 @@ export default function Faults({ state, refresh, notify, onError }) {
   const quick = (t, p = {}) => run(async () => { await api('POST', '/api/faults', { target: 'device', type: t, params: p }); notify('Fault started: ' + t); });
 
   const label = f => (f.target === 'device' ? meta.deviceFaults[f.type]?.label : meta.tagFaults[f.type]?.label) || f.type;
+  const targets = [{ value: 'device', label: 'Device (connection / controller)' }, ...state.tags.map(t => ({ value: t.id, label: t.id }))];
+  const active = state.faults.active;
 
   return (
-    <div className="stack">
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHead title="Faults" question="Break the device the way real equipment breaks: bad sensors, a dead network, a stopped controller."
-        actions={<button className="btn" disabled={!state.faults.active.length || busy} onClick={clearAll}>Clear all faults</button>} />
-      <div className="grid2">
+        actions={<Btn disabled={!active.length || busy} onClick={clearAll}>Clear all faults</Btn>} />
+      <CardGrid>
         <Card title="Inject a fault">
-          <div className="stack">
-            <div className="form-grid">
-              <Field label="Target"><select className="select" value={target} onChange={e => setTarget(e.target.value)}><option value="device">Device (connection / controller)</option>{state.tags.map(t => <option key={t.id} value={t.id}>{t.id}</option>)}</select></Field>
-              <Field label="Fault"><select className="select" value={type} onChange={e => { setType(e.target.value); setParams({}); }}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
-              {(types[type]?.params || []).map(k => (
-                <Field key={k} label={k} hint={PARAM_HINTS[k]}>
-                  {k === 'quality'
-                    ? <select className="select" value={params[k] || 'bad'} onChange={e => setParams({ ...params, [k]: e.target.value })}><option>bad</option><option>uncertain</option></select>
-                    : <input className="input" value={params[k] ?? ''} onChange={e => setParams({ ...params, [k]: e.target.value })} />}
-                </Field>
-              ))}
-              <Field label="Duration (s)" hint="Empty = until cleared"><input className="input" type="number" min="1" value={duration} onChange={e => setDuration(e.target.value)} /></Field>
-            </div>
-            <div className="row"><button className="btn primary" disabled={busy} onClick={inject}>Start fault</button></div>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <FormGrid>
+              <SelectIn label="Target" value={target} onChange={e => setTarget(e.target.value)} options={targets} />
+              <SelectIn label="Fault" value={types[type] ? type : ''} onChange={e => { setType(e.target.value); setParams({}); }} options={Object.entries(types).map(([k, v]) => ({ value: k, label: v.label }))} />
+              {(types[type]?.params || []).map(k => (k === 'quality'
+                ? <SelectIn key={k} label={k} hint={PARAM_HINTS[k]} value={params[k] || 'bad'} onChange={e => setParams({ ...params, [k]: e.target.value })} options={['bad', 'uncertain']} />
+                : <TextIn key={k} label={k} hint={PARAM_HINTS[k]} value={params[k] ?? ''} onChange={e => setParams({ ...params, [k]: e.target.value })} />))}
+              <TextIn label="Duration (s)" hint="Empty = until cleared" type="number" inputProps={{ min: 1 }} value={duration} onChange={e => setDuration(e.target.value)} />
+            </FormGrid>
+            <Box><Btn kind="primary" disabled={busy} onClick={inject}>Start fault</Btn></Box>
             <Errors error={err} />
-          </div>
+          </Box>
         </Card>
-        <Card title="Quick device faults">
-          <div className="row">
-            <button className="btn" onClick={() => quick('powerOff')}>Power off</button>
-            <button className="btn" onClick={() => quick('commLoss')}>Comm loss</button>
-            <button className="btn" onClick={() => quick('refuse')}>Refuse connections</button>
-            <button className="btn" onClick={() => quick('latency', { ms: 1500, jitterMs: 500 })}>Slow replies (1.5 s)</button>
-            <button className="btn" onClick={() => quick('flap', { upS: 10, downS: 5 })}>Flapping link</button>
-            <button className="btn" onClick={() => quick('protocolError', { rate: 0.3 })}>30 % error replies</button>
-            <button className="btn" onClick={() => quick('notRunning')}>Controller not running</button>
-          </div>
+        <Card title="Quick device faults" hint="One click; clear them from Active faults.">
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {QUICK.map(([t, l, p]) => <Btn key={t} onClick={() => quick(t, p)}>{l}</Btn>)}
+          </Box>
         </Card>
-      </div>
+      </CardGrid>
 
       <Card title="Active faults" pad={false}>
-        <table className="dense">
-          <thead><tr><th>Id</th><th>Target</th><th>Fault</th><th>Params</th><th>Source</th><th>Started</th><th>Ends</th><th /></tr></thead>
-          <tbody>
-            {state.faults.active.map(f => (
-              <tr key={f.id}>
-                <td className="mono">{f.id}</td><td className="mono">{f.target}</td><td>{label(f)}</td>
-                <td className="mono">{Object.keys(f.params || {}).length ? JSON.stringify(f.params) : '—'}</td>
-                <td>{f.source}</td><td className="faint">{fmtAgo(f.startedAt)} ago</td>
-                <td className="faint">{f.durationS ? `after ${f.durationS} s (sim)` : 'when cleared'}</td>
-                <td className="actions"><button className="btn text small" onClick={() => clear(f.id)}>Clear</button></td>
-              </tr>
-            ))}
-            {!state.faults.active.length && <tr><td colSpan={8} className="empty">No active faults. The device is healthy.</td></tr>}
-          </tbody>
-        </table>
+        {active.length ? (
+          <DenseTable label="Active faults" rows={active} rowKey={f => String(f.id)} stateKey={false} pageSize={0} rowTone={() => 'warning'}
+            columns={[
+              { id: 'id', header: 'Id', width: 90, mono: true, value: f => f.id },
+              { id: 'target', header: 'Target', width: 200, mono: true, value: f => f.target },
+              { id: 'fault', header: 'Fault', width: 200, value: f => label(f) },
+              { id: 'params', header: 'Params', minWidth: 160, mono: true, value: f => (Object.keys(f.params || {}).length ? JSON.stringify(f.params) : '—') },
+              { id: 'source', header: 'Source', width: 110, value: f => f.source },
+              { id: 'started', header: 'Started', width: 110, value: f => f.startedAt || 0, render: f => `${fmtAgo(f.startedAt)} ago` },
+              { id: 'ends', header: 'Ends', width: 160, value: f => (f.durationS ? `after ${f.durationS} s (sim)` : 'when cleared') },
+              { id: 'act', header: '', width: 90, sortable: false, value: () => '', render: f => <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><Btn small kind="text" onClick={() => clear(f.id)}>Clear</Btn></Box> }
+            ]}
+            sx={{ height: tableH(active.length) }} />
+        ) : <EmptyState compact title="No active faults" description="The device is healthy." />}
       </Card>
 
       <RandomFaults state={state} refresh={refresh} notify={notify} onError={onError} />
-    </div>
+    </Box>
   );
 }
 
@@ -100,35 +105,44 @@ function RandomFaults({ state, refresh, notify, onError }) {
   useEffect(() => { setList(state.faults.random || []); }, [JSON.stringify(state.faults.random)]);
   const up = (i, patch) => setList(list.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const save = async () => { try { setErr(null); await api('PUT', '/api/faults/random', list); await refresh(); notify('Random faults saved'); } catch (e) { setErr(e); onError?.(e); } };
+  const targets = ['device', ...state.tags.map(t => t.id)];
   return (
     <Card title="Random faults" hint="Start on their own with a mean time between failures (simulated time), and clear after their duration.">
-      <table className="dense">
-        <thead><tr><th>On</th><th>Target</th><th>Fault</th><th>Params (JSON)</th><th>MTBF s</th><th>Duration min s</th><th>max s</th><th /></tr></thead>
-        <tbody>
-          {list.map((d, i) => {
-            const types = d.target === 'device' ? meta.deviceFaults : meta.tagFaults;
-            const dur = typeof d.durationS === 'object' ? d.durationS : { min: d.durationS, max: d.durationS };
-            return (
-              <tr key={i}>
-                <td><input type="checkbox" checked={d.enabled !== false} onChange={e => up(i, { enabled: e.target.checked })} /></td>
-                <td><select className="select compact" value={d.target} onChange={e => up(i, { target: e.target.value })}><option value="device">device</option>{state.tags.map(t => <option key={t.id}>{t.id}</option>)}</select></td>
-                <td><select className="select compact" value={d.type} onChange={e => up(i, { type: e.target.value })}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></td>
-                <td><input className="input mono" defaultValue={JSON.stringify(d.params || {})} onBlur={e => { try { up(i, { params: JSON.parse(e.target.value || '{}') }); } catch { /* keep */ } }} /></td>
-                <td><input className="input num-in" type="number" min="1" value={d.mtbfS ?? ''} onChange={e => up(i, { mtbfS: +e.target.value })} /></td>
-                <td><input className="input num-in" type="number" min="1" value={dur.min ?? ''} onChange={e => up(i, { durationS: { min: +e.target.value, max: Math.max(+e.target.value, +(dur.max || 0)) } })} /></td>
-                <td><input className="input num-in" type="number" min="1" value={dur.max ?? ''} onChange={e => up(i, { durationS: { min: +(dur.min || 1), max: +e.target.value } })} /></td>
-                <td><button className="btn text small" onClick={() => setList(list.filter((_, j) => j !== i))}>Remove</button></td>
-              </tr>
-            );
-          })}
-          {!list.length && <tr><td colSpan={8} className="empty">No random faults.</td></tr>}
-        </tbody>
-      </table>
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn small" onClick={() => setList([...list, { target: 'device', type: 'commLoss', params: {}, mtbfS: 3600, durationS: { min: 10, max: 60 }, enabled: true }])}>Add random fault</button>
-        <button className="btn primary small" disabled={JSON.stringify(list) === JSON.stringify(state.faults.random || [])} onClick={save}>Save random faults</button>
-      </div>
-      <Errors error={err} />
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {list.length ? (
+          <Box sx={{ overflowX: 'auto' }}>
+            <Table size="small">
+              <TableHead><TableRow>
+                <TableCell padding="checkbox">On</TableCell><TableCell>Target</TableCell><TableCell>Fault</TableCell><TableCell>Params (JSON)</TableCell>
+                <TableCell>MTBF s</TableCell><TableCell>Duration min s</TableCell><TableCell>max s</TableCell><TableCell />
+              </TableRow></TableHead>
+              <TableBody>
+                {list.map((d, i) => {
+                  const types = d.target === 'device' ? meta.deviceFaults : meta.tagFaults;
+                  const dur = typeof d.durationS === 'object' ? d.durationS : { min: d.durationS, max: d.durationS };
+                  return (
+                    <TableRow key={i}>
+                      <TableCell padding="checkbox"><Checkbox size="small" checked={d.enabled !== false} onChange={e => up(i, { enabled: e.target.checked })} inputProps={{ 'aria-label': 'Enabled' }} /></TableCell>
+                      <TableCell sx={{ minWidth: 160 }}><SelectIn value={d.target} onChange={e => up(i, { target: e.target.value })} options={targets} /></TableCell>
+                      <TableCell sx={{ minWidth: 180 }}><SelectIn value={types[d.type] ? d.type : ''} onChange={e => up(i, { type: e.target.value })} options={Object.entries(types).map(([k, v]) => ({ value: k, label: v.label }))} /></TableCell>
+                      <TableCell sx={{ minWidth: 180 }}><TextField size="small" fullWidth key={JSON.stringify(d.params || {})} defaultValue={JSON.stringify(d.params || {})} inputProps={{ style: MONO, 'aria-label': 'Params' }} onBlur={e => { try { up(i, { params: JSON.parse(e.target.value || '{}') }); } catch { /* keep */ } }} /></TableCell>
+                      <TableCell><TextIn width={100} type="number" inputProps={{ min: 1 }} value={d.mtbfS ?? ''} onChange={e => up(i, { mtbfS: +e.target.value })} /></TableCell>
+                      <TableCell><TextIn width={100} type="number" inputProps={{ min: 1 }} value={dur.min ?? ''} onChange={e => up(i, { durationS: { min: +e.target.value, max: Math.max(+e.target.value, +(dur.max || 0)) } })} /></TableCell>
+                      <TableCell><TextIn width={100} type="number" inputProps={{ min: 1 }} value={dur.max ?? ''} onChange={e => up(i, { durationS: { min: +(dur.min || 1), max: +e.target.value } })} /></TableCell>
+                      <TableCell align="right"><Btn small kind="text" onClick={() => setList(list.filter((_, j) => j !== i))}>Remove</Btn></TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </Box>
+        ) : <EmptyState compact title="No random faults" />}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Btn small onClick={() => setList([...list, { target: 'device', type: 'commLoss', params: {}, mtbfS: 3600, durationS: { min: 10, max: 60 }, enabled: true }])}>Add random fault</Btn>
+          <Btn small kind="primary" disabled={JSON.stringify(list) === JSON.stringify(state.faults.random || [])} onClick={save}>Save random faults</Btn>
+        </Box>
+        <Errors error={err} />
+      </Box>
     </Card>
   );
 }

@@ -52,3 +52,21 @@ test('an installed sim: meta.fuuz (without the internal probe URL) and the gatew
   s = await (await fetch(base + '/api/fuuz/status')).json();
   assert.equal(s.gateway.up, false);
 });
+
+test('meta.host: host name and IPv4 addresses for the Config page', async () => {
+  const base = await start({}, 'host');
+  const m = await (await fetch(base + '/api/meta')).json();
+  assert.equal(typeof m.host.hostname, 'string');
+  assert.ok(Array.isArray(m.host.addresses));
+  for (const a of m.host.addresses) { assert.match(a.address, /^\d+\.\d+\.\d+\.\d+$/); }
+});
+
+test('clients: a reverse-resolved name with "gateway" (or FUUZ_GATEWAY_HOSTS) marks a Fuuz gateway', async () => {
+  const { isGatewayHost } = await import('../src/clients.mjs');
+  assert.equal(isGatewayHost('fuuz-sim-enip-logix-gateway-1.plant-floor'), true);
+  assert.equal(isGatewayHost('plant-sim-gateway-1.plant-floor'), true);
+  assert.equal(isGatewayHost('opcua-client.plant-floor'), false);
+  assert.equal(isGatewayHost(null), false);
+  process.env.FUUZ_GATEWAY_HOSTS = 'edge-box';
+  try { assert.equal(isGatewayHost('edge-box-7.lan'), true); } finally { delete process.env.FUUZ_GATEWAY_HOSTS; }
+});

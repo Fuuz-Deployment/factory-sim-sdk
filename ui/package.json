@@ -4,15 +4,20 @@
   "private": true,
   "type": "module",
   "description": "The configuration UI every equipment simulator serves. One build; app-specific fields come from /api/meta.",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vite build && node test/smoke.mjs"
+    "test": "vite build && node test/smoke.mjs && node --test test/browse.test.mjs"
   },
   "devDependencies": {
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.0",
     "@fontsource/roboto": "^5.1.0",
     "@fontsource/roboto-mono": "^5.1.0",
+    "@mui/material": "5.18.0",
     "@vitejs/plugin-react": "^4.7.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

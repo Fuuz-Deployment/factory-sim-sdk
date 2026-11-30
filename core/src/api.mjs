@@ -7,6 +7,7 @@
  */
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -66,6 +67,16 @@ export function fuuzSetup(env = process.env) {
   };
 }
 
+/* where this simulator runs: host name, its IPv4 addresses (in Docker, the container's address on each
+   network), and whether it is a container. Clients on the same network reach it at these addresses. */
+export function hostInfo() {
+  const addresses = Object.entries(os.networkInterfaces()).flatMap(([iface, list]) => (list || [])
+    .filter(x => !x.internal && x.family === 'IPv4').map(x => ({ iface, address: x.address, cidr: x.cidr })));
+  let container = false;
+  try { container = fs.existsSync('/.dockerenv'); } catch { /* unknown */ }
+  return { hostname: os.hostname(), addresses, container, platform: os.platform(), node: process.version };
+}
+
 /* is the gateway's UI answering? any HTTP response counts; a refused or timed-out connection does not */
 async function probeGateway(url, ms = 2500) {
   if (!url) { return { checked: false }; }
@@ -101,7 +112,8 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     generatorTypes: GENERATOR_TYPES, tagFaults: TAG_FAULTS, deviceFaults: DEVICE_FAULTS,
     limitTypes: LIMIT_TYPES, stepActions: STEP_ACTIONS,
     presets: presets ? presets.list() : [],
-    fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null
+    fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null,
+    host: hostInfo()
   });
 
   route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));

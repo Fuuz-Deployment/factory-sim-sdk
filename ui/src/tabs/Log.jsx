@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Box from '@mui/material/Box';
 import { api } from '../lib/live.js';
-import { PageHead, Segmented, fmtTime } from '../components.jsx';
+import { Btn, Card, EmptyState, MONO, PageHead, Pill, Segmented, TextIn, fmtTime } from '../components.jsx';
+
+const DIR_TONE = { in: 'info', out: 'ok', error: 'error', info: 'neutral' };
 
 /* The decoded protocol trace (requests in, replies out, errors). */
 export default function Log({ state, clearLog, onError }) {
@@ -23,24 +26,29 @@ export default function Log({ state, clearLog, onError }) {
   const toggle = async () => { try { const r = await api('PUT', '/api/log', { on: !on }); setOn(r.on); } catch (e) { onError(e); } };
 
   return (
-    <div className="stack">
+    <Box>
       <PageHead title="Protocol log" question="What clients sent and what the device answered. The last 1,000 entries."
         actions={<>
-          <input className="input" placeholder="Filter…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 200 }} />
+          <TextIn placeholder="Filter…" value={q} onChange={e => setQ(e.target.value)} width={200} />
           <Segmented label="Direction" value={dir} onChange={setDir} options={[{ value: 'all', label: 'All' }, { value: 'in', label: 'In' }, { value: 'out', label: 'Out' }, { value: 'error', label: 'Errors' }, { value: 'info', label: 'Info' }]} />
-          <button className="btn" onClick={() => { setFrozen(paused ? null : all); setPaused(!paused); }}>{paused ? 'Resume' : 'Pause'}</button>
-          <button className="btn" onClick={toggle}>{on ? 'Stop logging' : 'Start logging'}</button>
-          <button className="btn" onClick={clear}>Clear</button>
+          <Btn onClick={() => { setFrozen(paused ? null : all); setPaused(!paused); }}>{paused ? 'Resume' : 'Pause'}</Btn>
+          <Btn onClick={toggle}>{on ? 'Stop logging' : 'Start logging'}</Btn>
+          <Btn onClick={clear}>Clear</Btn>
         </>} />
-      <div className="log card" ref={box}>
-        {rows.map(e => (
-          <div key={e.seq} className={'e ' + e.dir}>
-            <span className="faint">{fmtTime(e.at)}</span><span className="d">{e.dir}</span><span className="faint">{e.client || ''}</span><span>{e.summary}</span>
-            {e.detail && <span className="detail">{e.detail}</span>}
-          </div>
-        ))}
-        {!rows.length && <div className="empty">{on ? 'Nothing logged yet.' : 'Logging is off.'}</div>}
-      </div>
-    </div>
+      <Card title="Trace" hint={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${paused ? ' · paused' : ''}${on ? '' : ' · logging off'}`} pad={false}>
+        <Box ref={box} sx={{ ...MONO, fontSize: 12, maxHeight: 'calc(100vh - 260px)', minHeight: 240, overflow: 'auto' }}>
+          {rows.map(e => (
+            <Box key={e.seq} sx={{ display: 'grid', gridTemplateColumns: '84px 64px 56px minmax(0, 1fr)', columnGap: 1, alignItems: 'baseline', px: 1.5, py: 0.5, borderBottom: '1px solid var(--mes-divider)', bgcolor: e.dir === 'error' ? 'var(--mes-status-error-soft, transparent)' : 'transparent' }}>
+              <Box component="span" sx={{ color: 'text.secondary' }}>{fmtTime(e.at)}</Box>
+              <Box component="span"><Pill size="sm" tone={DIR_TONE[e.dir] || 'neutral'}>{e.dir}</Pill></Box>
+              <Box component="span" sx={{ color: 'text.secondary' }}>{e.client || ''}</Box>
+              <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere', color: e.dir === 'error' ? 'var(--mes-status-error-fg, inherit)' : 'text.primary' }}>{e.summary}</Box>
+              {e.detail && <Box component="span" sx={{ gridColumn: 4, color: 'text.secondary', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{e.detail}</Box>}
+            </Box>
+          ))}
+          {!rows.length && <EmptyState compact variant={q || dir !== 'all' ? 'search' : 'data'} title={on ? 'Nothing logged yet' : 'Logging is off'} />}
+        </Box>
+      </Card>
+    </Box>
   );
 }

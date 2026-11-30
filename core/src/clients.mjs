@@ -9,7 +9,27 @@
  *   c.close();              // gone
  * and writes the decoded trace:
  *   if (sim.log.on) sim.log.add({ dir: 'in', client: c.id, summary: 'Read Var DB1.DBD4 x1', detail: hex });
+ *
+ * Each client's address is reverse-resolved once (Docker's DNS names containers on a user network, e.g.
+ * fuuz-sim-enip-logix-gateway-1.plant-floor). A client whose name says "gateway", or matches
+ * FUUZ_GATEWAY_HOSTS (comma list of name fragments), is flagged gateway: the UI shows its polling as the
+ * Fuuz gateway's heartbeat, seen from the simulator's side.
  */
+import dns from 'node:dns';
+
+const names = new Map();     /* ip -> Promise<string|null> */
+function reverse(ip) {
+  if (!ip) { return Promise.resolve(null); }
+  if (!names.has(ip)) {
+    names.set(ip, dns.promises.reverse(ip).then(n => n[0] || null, () => null));
+    setTimeout(() => names.delete(ip), 10 * 60e3).unref?.();
+  }
+  return names.get(ip);
+}
+const ipOf = remote => { const m = String(remote || '').match(/^\[?([0-9a-fA-F:.]+?)\]?(?::\d+)?$/); return m ? m[1].replace(/^::ffff:/, '') : null; };
+const gatewayHints = () => (process.env.FUUZ_GATEWAY_HOSTS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
+  .concat(process.env.FUUZ_GATEWAY_NAME ? [process.env.FUUZ_GATEWAY_NAME.toLowerCase()] : []);
+export const isGatewayHost = host => !!host && (/gateway/i.test(host) || gatewayHints().some(h => host.toLowerCase().includes(h)));
 
 export class Clients {
   constructor(emit) {
@@ -20,10 +40,15 @@ export class Clients {
 
   add({ protocol, remote, info = {}, kick = null }) {
     const id = 'C' + (++this.seq);
-    const rec = { id, protocol, remote, info, connectedAt: Date.now(), requests: 0, errors: 0, lastError: null, lastRequestAt: null, _win: [] };
+    const rec = { id, protocol, remote, ip: ipOf(remote), host: null, gateway: false, info, connectedAt: Date.now(), requests: 0, errors: 0, lastError: null, lastRequestAt: null, _win: [] };
     this.map.set(id, { rec, kick });
     this.emit('client', { op: 'connected', client: this.view(rec) });
     const self = this;
+    reverse(rec.ip).then(host => {
+      if (!host || !this.map.has(id)) { return; }
+      rec.host = host.replace(/\.$/, ''); rec.gateway = isGatewayHost(rec.host);
+      this.emit('client', { op: 'updated', client: this.view(rec) });
+    });
     return {
       id,
       request(n = 1) { const t = Date.now(); rec.requests += n; rec.lastRequestAt = t; rec._win.push(t); if (rec._win.length > 2000) { rec._win.splice(0, 1000); } },

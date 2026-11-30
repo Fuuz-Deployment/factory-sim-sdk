@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import Box from '@mui/material/Box';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Link from '@mui/material/Link';
+import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
-import { PageHead, Card, Badge, Banner } from '../components.jsx';
+import { gatewayLink } from '../lib/gateway.js';
+import { Banner, Btn, Card, CopyButton, MONO, PageHead, Pill, ProgressBar, StatusDot, SurfaceCard, TextIn } from '../components.jsx';
 
 /*
  * Connect to Fuuz: the step-by-step guide shown after an install (meta.fuuz comes from the install
@@ -12,28 +18,35 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
 const save = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* blocked */ } };
 
 function Copy({ text }) {
-  const [done, setDone] = useState(false);
-  const copy = async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* no clipboard */ } };
-  return <span className="copy"><code>{text}</code><button className="btn text small" onClick={copy}>{done ? 'Copied' : 'Copy'}</button></span>;
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25, verticalAlign: 'middle' }}>
+      <Box component="code" sx={{ ...MONO, px: 0.75, py: 0.125, borderRadius: 1, bgcolor: 'var(--mes-bg-hover)' }}>{text}</Box>
+      <CopyButton value={text} label={'Copy ' + text} size="small" iconSize={14} />
+    </Box>
+  );
 }
+
+const STATUS = { done: ['ok', 'Done'], waiting: ['warning', 'Waiting'], bad: ['error', 'Not running'] };
 
 function Step({ n, title, status, children, onToggle, manual }) {
   const done = status === 'done';
+  const st = STATUS[status];
   return (
-    <li className={'step ' + (status || 'todo')}>
-      <div className="step-mark" aria-hidden="true">{done ? '✓' : n}</div>
-      <div className="step-body">
-        <div className="step-title">
-          <h3>{title}</h3>
-          {status === 'done' && <Badge kind="run">Done</Badge>}
-          {status === 'waiting' && <Badge kind="warn">Waiting</Badge>}
-          {status === 'bad' && <Badge kind="bad">Not running</Badge>}
-          <div className="grow" />
-          {manual && <label className="tick"><input type="checkbox" checked={done} onChange={e => onToggle(e.target.checked)} /> I did this</label>}
-        </div>
-        <div className="step-text">{children}</div>
-      </div>
-    </li>
+    <SurfaceCard sx={{ borderLeft: '4px solid', borderLeftColor: done ? 'var(--mes-status-ok-fg, #2e7d32)' : status === 'bad' ? 'var(--mes-status-error-fg, #c62828)' : 'var(--mes-divider)' }}>
+      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+        <Box aria-hidden sx={{ flex: 'none', width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 600, fontSize: 13,
+          bgcolor: done ? 'var(--mes-status-ok-bg, #2e7d32)' : 'var(--mes-bg-hover)', color: done ? 'var(--mes-status-ok-ink, #fff)' : 'text.secondary' }}>{done ? '✓' : n}</Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
+            <Typography variant="subtitle1" component="h3">{title}</Typography>
+            {st && <Pill size="sm" tone={st[0]} dot>{st[1]}</Pill>}
+            <Box sx={{ flex: 1 }} />
+            {manual && <FormControlLabel control={<Checkbox size="small" checked={done} onChange={e => onToggle(e.target.checked)} />} label="I did this" componentsProps={{ typography: { fontSize: 12, color: 'text.secondary' } }} />}
+          </Box>
+          <Typography component="div" variant="body2" color="text.secondary" sx={{ lineHeight: 1.6, '& ol': { m: 0, mt: 0.5, pl: 2.5 } }}>{children}</Typography>
+        </Box>
+      </Box>
+    </SurfaceCard>
   );
 }
 
@@ -56,6 +69,7 @@ export default function Connect({ state }) {
   const base = (() => { const s = fuuzUrl.trim().replace(/\/+$/, ''); if (!s) { return ''; } return /^https?:\/\//i.test(s) ? s : 'https://' + s; })();
 
   const gw = status?.gateway;
+  const link = gatewayLink(state.clients, state.meta);
   const reading = state.clients.length > 0;
   const steps = {
     sim: state.connected ? 'done' : 'bad',
@@ -68,17 +82,18 @@ export default function Connect({ state }) {
   const doneCount = Object.values(steps).filter(s => s === 'done').length;
   const total = Object.keys(steps).length;
   const devices = f.devices || [];
+  const ext = { target: '_blank', rel: 'noreferrer' };
 
   return (
-    <div className="stack connect">
+    <Box>
       <PageHead title="Connect to Fuuz" question={`Your simulator is installed. These steps connect it to your Fuuz environment through its own gateway, ${f.gatewayName}. ${doneCount} of ${total} done.`} />
-      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount}><span style={{ width: `${(100 * doneCount) / total}%` }} /></div>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <ProgressBar value={(100 * doneCount) / total} label={`${doneCount} of ${total} steps done`} tone={doneCount === total ? 'ok' : 'info'} />
 
-      <Card title="Your Fuuz environment" hint="Used only to build the links below; stays in this browser.">
-        <input className="input" style={{ width: '100%', maxWidth: 480 }} placeholder="e.g. acme.fuuz.app" value={fuuzUrl} onChange={e => setUrl(e.target.value)} />
-      </Card>
+        <Card title="Your Fuuz environment" hint="Used only to build the links below; stays in this browser.">
+          <TextIn width={480} label="Fuuz address" placeholder="e.g. acme.fuuz.app" value={fuuzUrl} onChange={e => setUrl(e.target.value)} />
+        </Card>
 
-      <ol className="steps">
         <Step n={1} title="Simulator running" status={steps.sim}>
           {state.device?.name} is running on this computer. This page is its control panel: you can come back to it at any time.
         </Step>
@@ -86,23 +101,27 @@ export default function Connect({ state }) {
         <Step n={2} title="Gateway running" status={steps.gateway}>
           The Fuuz device gateway runs next to the simulator in Docker.
           {gw && !gw.up && <> It is not answering yet ({gw.error}). It takes up to a minute after install; if it stays like this, run the installer again.</>}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }} title={link.detail}>
+            <StatusDot status={link.tone} pulse={link.tone === 'ok'} size={10} />
+            <span>Heartbeat seen by the simulator: <b>{link.label}</b>{link.gateways?.length ? <> ({link.detail})</> : null}</span>
+          </Box>
         </Step>
 
         <Step n={3} title="Pair the gateway with Fuuz" status={steps.pair} manual onToggle={v => tick('pair', v)}>
-          <ol className="sub">
-            <li>Open the gateway: {f.gatewayUrl ? <a href={f.gatewayUrl} target="_blank" rel="noreferrer">{f.gatewayUrl}</a> : 'the gateway UI'}</li>
+          <ol>
+            <li>Open the gateway: {f.gatewayUrl ? <Link href={f.gatewayUrl} {...ext}>{f.gatewayUrl}</Link> : 'the gateway UI'}</li>
             <li>Sign in with your Fuuz email and password, and enter your Fuuz domain{base ? <> <Copy text={base.replace(/^https?:\/\//, '')} /></> : ' (the address you open Fuuz at, e.g. acme.fuuz.app)'}. Your password goes to Fuuz only, never to this simulator.</li>
             <li>Name the gateway exactly <Copy text={f.gatewayName} /> The package's devices look for this name.</li>
           </ol>
         </Step>
 
         <Step n={4} title="Install the Fuuz package" status={steps.pkg} manual onToggle={v => tick('pkg', v)}>
-          <ol className="sub">
+          <ol>
             <li>{f.packageUrl
-              ? <>Download <a href={f.packageUrl} target="_blank" rel="noreferrer">{f.packageName || 'the package'}{f.packageVersion ? ` ${f.packageVersion}` : ''}</a>.</>
+              ? <>Download <Link href={f.packageUrl} {...ext}>{f.packageName || 'the package'}{f.packageVersion ? ` ${f.packageVersion}` : ''}</Link>.</>
               : <>Get <b>{f.packageName || 'the package'}</b>{f.packageVersion ? ` ${f.packageVersion}` : ''} from the Fuuz Marketplace.</>}</li>
             <li>In Fuuz, open <b>Packages</b> (search the menu for it) and install the file.</li>
-            <li>It creates {devices.length ? <>the device{devices.length > 1 ? 's' : ''} {devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<span className="mono">{d.id}</span>{d.address ? <span className="faint"> ({d.address})</span> : null}</span>)}</> : 'the devices'}, their subscriptions and the dashboard, all bound to {f.gatewayName}.</li>
+            <li>It creates {devices.length ? <>the device{devices.length > 1 ? 's' : ''} {devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<Box component="span" sx={MONO}>{d.id}</Box>{d.address ? <span> ({d.address})</span> : null}</span>)}</> : 'the devices'}, their subscriptions and the dashboard, all bound to {f.gatewayName}.</li>
           </ol>
         </Step>
 
@@ -114,15 +133,15 @@ export default function Connect({ state }) {
           {reading
             ? <>The gateway is reading this simulator ({state.clients.length} connection{state.clients.length > 1 ? 's' : ''}, see Clients).</>
             : <>Waiting for the gateway to connect to the simulator. That happens once it is paired and the package is installed.</>}
-          {f.dashboardRoute && <div style={{ marginTop: 8 }}>
+          {f.dashboardRoute && <Box sx={{ mt: 1 }}>
             {base
-              ? <a className="btn primary" href={base + f.dashboardRoute} target="_blank" rel="noreferrer">Open the dashboard in Fuuz</a>
-              : <span className="faint">Enter your Fuuz environment above for a link to the dashboard ({f.dashboardRoute}).</span>}
-          </div>}
+              ? <Btn kind="primary" href={base + f.dashboardRoute} {...ext}>Open the dashboard in Fuuz</Btn>
+              : <span>Enter your Fuuz environment above for a link to the dashboard ({f.dashboardRoute}).</span>}
+          </Box>}
         </Step>
-      </ol>
 
-      {doneCount === total && <Banner kind="ok">All set. Change values, inject faults or run scenarios from the other tabs and watch them arrive in Fuuz.</Banner>}
-    </div>
+        {doneCount === total && <Banner kind="ok">All set. Change values, inject faults or run scenarios from the other pages and watch them arrive in Fuuz.</Banner>}
+      </Box>
+    </Box>
   );
 }

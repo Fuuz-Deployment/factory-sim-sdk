@@ -1,6 +1,34 @@
 import React, { useEffect, useState } from 'react';
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import { api } from '../lib/live.js';
-import { Card, Errors, Field, PageHead, Segmented, useAction, fmtDuration } from '../components.jsx';
+import {
+  Btn, Card, CardGrid, CopyButton, Errors, FormGrid, JsonArea, MONO, PageHead, SectionTitle, Segmented, SelectIn, Span, TextIn, Toggle,
+  useAction, fmtDuration
+} from '../components.jsx';
+
+/* a label / value list (endpoint facts, uptime) */
+function Facts({ rows }) {
+  return (
+    <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: '6px 16px', m: 0 }}>
+      {rows.map(([k, v]) => (
+        <React.Fragment key={k}>
+          <Typography component="dt" variant="body2" color="text.secondary">{k}</Typography>
+          <Typography component="dd" variant="body2" sx={{ m: 0, minWidth: 0, overflowWrap: 'anywhere' }}>{v}</Typography>
+        </React.Fragment>
+      ))}
+    </Box>
+  );
+}
+
+/* an unset select shows its first option, as the native select did (the app's default) */
+const first = f => f.options?.[0]?.value ?? f.options?.[0] ?? '';
+const hasSettings = state => !!((state.meta.settingsFields || []).length || Object.keys(state.settings || {}).length);
 
 /*
  * App-defined settings (meta.settingsFields: [{ key, label, type: text|number|select|bool, options, hint }]),
@@ -12,34 +40,36 @@ function Settings({ state, notify, onError }) {
   const [json, setJson] = useState(null);
   const [err, setErr] = useState(null);
   useEffect(() => { setForm(state.settings || {}); }, [JSON.stringify(state.settings)]);
-  if (!fields.length && !Object.keys(state.settings || {}).length) { return null; }
+  if (!hasSettings(state)) { return null; }
   const save = async body => {
     try { setErr(null); await api('PUT', '/api/settings' + (json !== null ? '?replace=1' : ''), body); setJson(null); notify('Settings saved'); } catch (e) { setErr(e); onError?.(e); }
   };
   const dirty = JSON.stringify(form) !== JSON.stringify(state.settings || {});
   return (
     <Card title="Protocol settings" hint="Options this simulator adds on top of the common ones."
-      right={<button className="btn text small" onClick={() => setJson(json === null ? JSON.stringify(state.settings || {}, null, 2) : null)}>{json === null ? 'Edit as JSON' : 'Back to form'}</button>}>
-      <div className="stack">
+      right={<Btn small kind="text" onClick={() => setJson(json === null ? JSON.stringify(state.settings || {}, null, 2) : null)}>{json === null ? 'Edit as JSON' : 'Back to form'}</Btn>}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {json === null ? (
-          <div className="form-grid">
+          <FormGrid>
             {fields.map(f => (
-              <Field key={f.key} label={f.label} hint={f.hint}>
-                {f.type === 'select'
-                  ? <select className="select" value={form[f.key] ?? ''} onChange={e => setForm({ ...form, [f.key]: e.target.value })}>{(f.options || []).map(o => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}</select>
-                  : f.type === 'bool'
-                    ? <label className="switch"><input type="checkbox" checked={!!form[f.key]} onChange={e => setForm({ ...form, [f.key]: e.target.checked })} /> {form[f.key] ? 'On' : 'Off'}</label>
-                    : <input className={'input' + (f.mono ? ' mono' : '')} type={f.type === 'number' ? 'number' : 'text'} value={form[f.key] ?? ''} onChange={e => setForm({ ...form, [f.key]: f.type === 'number' ? (e.target.value === '' ? undefined : +e.target.value) : e.target.value })} />}
-              </Field>
+              f.type === 'select'
+                ? <SelectIn key={f.key} label={f.label} hint={f.hint} value={form[f.key] ?? first(f)} onChange={e => setForm({ ...form, [f.key]: e.target.value })} options={f.options || []} />
+                : f.type === 'bool'
+                  ? <Box key={f.key}>
+                      <Toggle label={f.label} checked={!!form[f.key]} onChange={e => setForm({ ...form, [f.key]: e.target.checked })} />
+                      {f.hint && <Typography variant="caption" color="text.secondary" component="div" sx={{ fontSize: 11 }}>{f.hint}</Typography>}
+                    </Box>
+                  : <TextIn key={f.key} label={f.label} hint={f.hint} mono={f.mono} type={f.type === 'number' ? 'number' : 'text'} value={form[f.key] ?? ''}
+                      onChange={e => setForm({ ...form, [f.key]: f.type === 'number' ? (e.target.value === '' ? undefined : +e.target.value) : e.target.value })} />
             ))}
-            {!fields.length && <span className="muted">Edit these as JSON.</span>}
-          </div>
-        ) : <textarea className="input" style={{ minHeight: 220 }} value={json} onChange={e => setJson(e.target.value)} spellCheck={false} />}
-        <div className="row">
-          <button className="btn primary small" disabled={json === null && !dirty} onClick={() => { if (json === null) { save(form); } else { try { save(JSON.parse(json)); } catch (e) { setErr(e); } } }}>Save settings</button>
-        </div>
+            {!fields.length && <Typography variant="body2" color="text.secondary">Edit these as JSON.</Typography>}
+          </FormGrid>
+        ) : <JsonArea minRows={10} value={json} onChange={e => setJson(e.target.value)} />}
+        <Box>
+          <Btn small kind="primary" disabled={json === null && !dirty} onClick={() => { if (json === null) { save(form); } else { try { save(JSON.parse(json)); } catch (e) { setErr(e); } } }}>Save settings</Btn>
+        </Box>
         <Errors error={err} />
-      </div>
+      </Box>
     </Card>
   );
 }
@@ -72,84 +102,88 @@ export default function Device({ state, refresh, notify, onError }) {
   const saveGroups = () => run(async () => { await api('PUT', '/api/groups', groups.map(g => ({ ...g, updateMs: +g.updateMs }))); await refresh(); notify('Rate groups saved'); });
   const idSet = (k, v) => setForm(f => ({ ...f, identity: { ...f.identity, [k]: v } }));
   const powered = d.link?.powered !== false;
+  const setGroup = (i, patch) => setGroups(groups.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   return (
-    <div className="stack">
+    <Box>
       <PageHead title="Device" question="What the client sees: name, identity, run state, and how often values change."
-        actions={<button className="btn primary" disabled={!dirty || busy} onClick={save}>Save device</button>} />
-      <div className="grid2">
+        actions={<Btn kind="primary" disabled={!dirty || busy} onClick={save}>Save device</Btn>} />
+      <CardGrid>
         <Card title="Identity" hint="Renaming changes what the protocol reports (controller name, device name, node id…).">
-          <div className="form-grid">
-            <Field label="Device name"><input className="input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
-            <Field label="Description"><input className="input" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></Field>
+          <FormGrid min={180}>
+            <TextIn label="Device name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+            <TextIn label="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
             {idFields.map(f => (
-              <Field key={f.key} label={f.label} hint={f.hint}>
-                {f.type === 'select'
-                  ? <select className="select" value={form.identity[f.key] ?? ''} onChange={e => idSet(f.key, e.target.value)}>{(f.options || []).map(o => <option key={o.value ?? o} value={o.value ?? o}>{o.label ?? o}</option>)}</select>
-                  : <input className={'input' + (f.mono ? ' mono' : '')} type={f.type === 'number' ? 'number' : 'text'} value={form.identity[f.key] ?? ''} onChange={e => idSet(f.key, f.type === 'number' ? +e.target.value : e.target.value)} />}
-              </Field>
+              f.type === 'select'
+                ? <SelectIn key={f.key} label={f.label} hint={f.hint} value={form.identity[f.key] ?? first(f)} onChange={e => idSet(f.key, e.target.value)} options={f.options || []} />
+                : <TextIn key={f.key} label={f.label} hint={f.hint} mono={f.mono} type={f.type === 'number' ? 'number' : 'text'} value={form.identity[f.key] ?? ''}
+                    onChange={e => idSet(f.key, f.type === 'number' ? +e.target.value : e.target.value)} />
             ))}
-          </div>
+          </FormGrid>
         </Card>
 
         <Card title="Endpoints" hint="Point a client here.">
-          <div className="stack" style={{ gap: 8 }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             {(meta.endpoints || []).map(e => (
-              <div className="endpoint" key={e.url}><span className="k">{e.label}</span><span style={{ flex: 1 }}>{e.url}</span>
-                <button className="btn text small" onClick={() => { navigator.clipboard?.writeText(e.url); notify('Copied'); }}>Copy</button></div>
+              <Box key={e.url} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75, borderBottom: '1px solid var(--mes-divider)' }}>
+                <Typography variant="body2" color="text.secondary" sx={{ minWidth: 88, flex: 'none' }}>{e.label}</Typography>
+                <Box sx={{ ...MONO, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{e.url}</Box>
+                <CopyButton value={e.url} label={'Copy ' + e.label} />
+              </Box>
             ))}
-            {!meta.endpoints?.length && <span className="muted">This app does not list endpoints.</span>}
-            {meta.notes && <p className="muted" style={{ margin: 0 }}>{meta.notes}</p>}
-            <div className="kv"><span className="k">Uptime</span><span>{fmtDuration(d.uptimeS)}</span><span className="k">Simulated time</span><span>{fmtDuration(d.simTimeS)}</span><span className="k">Seed</span><span className="mono">{d.seed}</span></div>
-          </div>
+            {!meta.endpoints?.length && <Typography variant="body2" color="text.secondary">This app does not list endpoints.</Typography>}
+            {meta.notes && <Typography variant="body2" color="text.secondary">{meta.notes}</Typography>}
+            <Facts rows={[['Uptime', fmtDuration(d.uptimeS)], ['Simulated time', fmtDuration(d.simTimeS)], ['Seed', <Box component="span" sx={MONO}>{d.seed}</Box>]]} />
+          </Box>
         </Card>
 
         <Card title="Run control" hint="STOP freezes every value (writes are still accepted), as on a controller in STOP / PROGRAM.">
-          <div className="stack">
-            <div className="row">
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
               <Segmented label="Run state" value={d.run} onChange={setRun} options={[{ value: 'run', label: 'Run' }, { value: 'stop', label: 'Stop' }]} />
               <Segmented label="Power" value={powered ? 'on' : 'off'} onChange={v => power(v === 'on')} options={[{ value: 'on', label: 'Power on' }, { value: 'off', label: 'Power off', title: 'Closes the protocol port' }]} />
-            </div>
-            <div>
-              <div className="section-title" style={{ marginTop: 8 }}>Device state{d.stateHeld ? ' · held by hand' : ' · automatic'}</div>
-              <div className="state-buttons">
-                {d.states.map(s => <button key={s} className="btn small" aria-pressed={d.state === s} onClick={() => setStateTo(s)}>{s}</button>)}
-                {d.stateHeld && <button className="btn text small" onClick={release}>Release to automatic</button>}
-              </div>
-            </div>
-          </div>
+            </Box>
+            <SectionTitle>Device state{d.stateHeld ? ' · held by hand' : ' · automatic'}</SectionTitle>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {d.states.map(s => <Btn key={s} small kind={d.state === s ? 'primary' : undefined} aria-pressed={d.state === s} onClick={() => setStateTo(s)}>{s}</Btn>)}
+              {d.stateHeld && <Btn small kind="text" onClick={release}>Release to automatic</Btn>}
+            </Box>
+          </Box>
         </Card>
 
-        <Settings state={state} notify={notify} onError={onError} />
+        {hasSettings(state) && <Span><Settings state={state} notify={notify} onError={onError} /></Span>}
 
         <Card title="Rates" hint="Real-time update cadence. Time acceleration speeds up the process, not the update rate.">
-          <div className="stack">
-            <div className="form-grid">
-              <Field label="Default update rate (ms)" hint="Tags without their own rate or group"><input className="input" type="number" min="50" step="50" value={form.updateMs} onChange={e => setForm({ ...form, updateMs: e.target.value })} /></Field>
-              <Field label="Time acceleration (×)" hint="1 = real time; 60 = a minute per second"><input className="input" type="number" min="0.01" step="any" value={form.timeFactor} onChange={e => setForm({ ...form, timeFactor: e.target.value })} /></Field>
-            </div>
-            <div className="section-title">Rate groups</div>
-            <table className="dense">
-              <thead><tr><th>Id</th><th>Name</th><th>Update ms</th><th>Tags</th><th /></tr></thead>
-              <tbody>
-                {groups.map((g, i) => (
-                  <tr key={i}>
-                    <td><input className="input mono" style={{ width: 110 }} value={g.id} onChange={e => setGroups(groups.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))} /></td>
-                    <td><input className="input" value={g.name || ''} onChange={e => setGroups(groups.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} /></td>
-                    <td><input className="input num-in" type="number" min="50" step="50" value={g.updateMs} onChange={e => setGroups(groups.map((x, j) => (j === i ? { ...x, updateMs: e.target.value } : x)))} /></td>
-                    <td className="num">{state.tags.filter(t => t.group === g.id).length}</td>
-                    <td className="actions"><button className="btn text small" onClick={() => setGroups(groups.filter((_, j) => j !== i))}>Remove</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="row">
-              <button className="btn small" onClick={() => setGroups([...groups, { id: 'group' + (groups.length + 1), name: '', updateMs: 1000 }])}>Add group</button>
-              <button className="btn primary small" disabled={busy || JSON.stringify(groups) === JSON.stringify(state.groups)} onClick={saveGroups}>Save groups</button>
-            </div>
-          </div>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <FormGrid min={180}>
+              <TextIn label="Default update rate (ms)" hint="Tags without their own rate or group" type="number" inputProps={{ min: 50, step: 50 }} value={form.updateMs} onChange={e => setForm({ ...form, updateMs: e.target.value })} />
+              <TextIn label="Time acceleration (×)" hint="1 = real time; 60 = a minute per second" type="number" inputProps={{ min: 0.01, step: 'any' }} value={form.timeFactor} onChange={e => setForm({ ...form, timeFactor: e.target.value })} />
+            </FormGrid>
+            <SectionTitle>Rate groups</SectionTitle>
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size="small" aria-label="Rate groups">
+                <TableHead><TableRow><TableCell>Id</TableCell><TableCell>Name</TableCell><TableCell>Update ms</TableCell><TableCell align="right">Tags</TableCell><TableCell /></TableRow></TableHead>
+                <TableBody>
+                  {groups.map((g, i) => (
+                    <TableRow key={i}>
+                      <TableCell sx={{ minWidth: 110 }}><TextIn mono aria-label="Group id" value={g.id} onChange={e => setGroup(i, { id: e.target.value })} /></TableCell>
+                      <TableCell sx={{ minWidth: 120 }}><TextIn aria-label="Group name" value={g.name || ''} onChange={e => setGroup(i, { name: e.target.value })} /></TableCell>
+                      <TableCell sx={{ width: 120 }}><TextIn aria-label="Update ms" type="number" inputProps={{ min: 50, step: 50 }} value={g.updateMs} onChange={e => setGroup(i, { updateMs: e.target.value })} /></TableCell>
+                      <TableCell align="right">{state.tags.filter(t => t.group === g.id).length}</TableCell>
+                      <TableCell align="right"><Btn small kind="text" onClick={() => setGroups(groups.filter((_, j) => j !== i))}>Remove</Btn></TableCell>
+                    </TableRow>
+                  ))}
+                  {!groups.length && <TableRow><TableCell colSpan={5}><Typography variant="body2" color="text.secondary">No rate groups.</Typography></TableCell></TableRow>}
+                </TableBody>
+              </Table>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+              <Btn small onClick={() => setGroups([...groups, { id: 'group' + (groups.length + 1), name: '', updateMs: 1000 }])}>Add group</Btn>
+              <Btn small kind="primary" disabled={busy || JSON.stringify(groups) === JSON.stringify(state.groups)} onClick={saveGroups}>Save groups</Btn>
+            </Box>
+          </Box>
         </Card>
-      </div>
-    </div>
+      </CardGrid>
+    </Box>
   );
 }
