@@ -28,10 +28,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Simulator } from './engine.mjs';
-import { createApi } from './api.mjs';
+import { createApi, fuuzSetup } from './api.mjs';
 
 export { Simulator } from './engine.mjs';
-export { createApi } from './api.mjs';
+export { createApi, fuuzSetup } from './api.mjs';
 export { DATA_TYPES, coerce, coerceScalar, jsonValue, isNumericType } from './types.mjs';
 export { GENERATOR_TYPES, makeGenerator } from './generators.mjs';
 export { TAG_FAULTS, DEVICE_FAULTS } from './faults.mjs';
@@ -117,7 +117,7 @@ export async function startSim(opts) {
   sim.on('config', () => store.saveSoon(() => sim.exportConfig()));
   sim.start();
 
-  const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir });
+  const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir, fuuz: fuuzSetup(env) });
   const port = +(env.UI_PORT || opts.uiPort || 8080);
   const host = env.UI_HOST || '0.0.0.0';
   await new Promise((res, rej) => { api.server.once('error', rej); api.server.listen(port, host, res); });

@@ -9,7 +9,10 @@ import Scenarios from './tabs/Scenarios.jsx';
 import Clients from './tabs/Clients.jsx';
 import Log from './tabs/Log.jsx';
 import Config from './tabs/Config.jsx';
+import Connect from './tabs/Connect.jsx';
 
+/* Connect to Fuuz leads when the sim was installed with a gateway (meta.fuuz) */
+const CONNECT = { id: 'connect', label: 'Connect to Fuuz', C: Connect };
 const TABS = [
   { id: 'device', label: 'Device & rates', C: Device },
   { id: 'tags', label: 'Tags', C: Tags },
@@ -32,13 +35,15 @@ function initialTheme() {
 export default function App() {
   const live = useLive();
   const { state } = live;
-  const [tab, setTab] = useState(() => (location.hash.slice(1) && TABS.some(t => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'device'));
+  const tabs = state.meta?.fuuz ? [CONNECT, ...TABS] : TABS;
+  const known = id => id === 'connect' || TABS.some(t => t.id === id);
+  const [tab, setTab] = useState(() => (known(location.hash.slice(1)) ? location.hash.slice(1) : 'device'));
   const [theme, setTheme] = useState(initialTheme);
   const [toast, setToast] = useState(null);
 
   useEffect(() => { if (location.hash.slice(1) !== tab) { location.hash = tab; } }, [tab]);
   useEffect(() => {
-    const on = () => { const h = location.hash.slice(1); if (TABS.some(t => t.id === h)) { setTab(h); } };
+    const on = () => { const h = location.hash.slice(1); if (known(h)) { setTab(h); } };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -53,7 +58,7 @@ export default function App() {
   const activeAlarms = state.alarms.active.filter(a => a.active).length;
   const unacked = state.alarms.active.filter(a => !a.acked).length;
   const deviceFaults = state.faults.active.filter(f => f.target === 'device');
-  const Tab = TABS.find(t => t.id === tab).C;
+  const Tab = (tabs.find(t => t.id === tab) || TABS[0]).C;
 
   return (
     <div className="shell">
@@ -78,7 +83,7 @@ export default function App() {
         </div>
       </header>
       <nav className="nav" role="tablist">
-        {TABS.map(t => (
+        {tabs.map(t => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
             {t.label}
             {t.id === 'alarms' && unacked > 0 ? ` (${unacked})` : ''}

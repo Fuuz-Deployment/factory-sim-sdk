@@ -65,3 +65,21 @@ table.dense tr.faulted td:first-child { box-shadow: inset 3px 0 0 var(--st-Starv
 .state-buttons { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .state-buttons .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .sub-row td { background: var(--surface-2); }
+
+/* ── Connect to Fuuz (tabs/Connect.jsx) ── */
+.connect .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s3); }
+.connect .step { display: flex; gap: var(--s3); padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+.connect .step.done { border-color: var(--ok); }
+.connect .step-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; background: var(--surface-3); color: var(--text-2); }
+.connect .step.done .step-mark { background: var(--ok); color: var(--surface); }
+.connect .step.bad .step-mark { background: var(--bad-soft); color: var(--bad); }
+.connect .step-body { flex: 1; min-width: 0; }
+.connect .step-title { display: flex; align-items: center; gap: var(--s2); margin-bottom: 4px; }
+.connect .step-title h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.connect .step-text { color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.connect .step-text a { color: var(--accent); }
+.connect .sub { margin: 4px 0 0; padding-left: 18px; }
+.connect .tick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.connect .copy { display: inline-flex; align-items: center; gap: 4px; }
+.connect .copy code { font-family: var(--mono); background: var(--surface-3); padding: 1px 6px; border-radius: 4px; color: var(--text); }
+.connect .progress > span { display: block; height: 100%; background: var(--ok); transition: width .3s; }

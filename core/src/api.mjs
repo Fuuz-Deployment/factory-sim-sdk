@@ -40,11 +40,49 @@ async function readBody(req, limit = 8e6) {
 const DEFAULT_UI = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
 
 /*
- * createApi(sim, { meta, presets, uiDir })
+ * fuuzSetup(env): the "Connect to Fuuz" guide, from the install compose (one simulator, one gateway).
+ * Null unless FUUZ_GATEWAY_NAME is set, so a sim run from the repo shows no guide.
+ *   FUUZ_GATEWAY_NAME     the name to pair the gateway as (the package's devices expect it)
+ *   FUUZ_GATEWAY_URL      the gateway UI as the browser reaches it (http://localhost:<port>)
+ *   FUUZ_GATEWAY_PROBE    the same UI as this container reaches it (http://gateway:<port>), for the status check
+ *   FUUZ_PACKAGE_NAME / FUUZ_PACKAGE_VERSION / FUUZ_PACKAGE_URL   the .fuuz package to install
+ *   FUUZ_DASHBOARD_ROUTE  the dashboard's path in the Fuuz app, e.g. /simsLogix/plantSimControlLogixNative
+ *   FUUZ_ROLE             the role that grants the dashboard
+ *   FUUZ_DEVICES          "id=address,…": the Fuuz devices the package creates and where each reaches this sim
+ */
+export function fuuzSetup(env = process.env) {
+  if (!env.FUUZ_GATEWAY_NAME) { return null; }
+  const devices = (env.FUUZ_DEVICES || '').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [id, address = ''] = x.split('='); return { id, address }; });
+  return {
+    gatewayName: env.FUUZ_GATEWAY_NAME,
+    gatewayUrl: env.FUUZ_GATEWAY_URL || null,
+    gatewayProbe: env.FUUZ_GATEWAY_PROBE || null,
+    packageName: env.FUUZ_PACKAGE_NAME || null,
+    packageVersion: env.FUUZ_PACKAGE_VERSION || null,
+    packageUrl: env.FUUZ_PACKAGE_URL || null,
+    dashboardRoute: env.FUUZ_DASHBOARD_ROUTE || null,
+    role: env.FUUZ_ROLE || 'Plant Simulators',
+    devices
+  };
+}
+
+/* is the gateway's UI answering? any HTTP response counts; a refused or timed-out connection does not */
+async function probeGateway(url, ms = 2500) {
+  if (!url) { return { checked: false }; }
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(ms), redirect: 'manual' });
+    return { checked: true, up: true, status: r.status };
+  } catch (e) {
+    return { checked: true, up: false, error: e.cause?.code || e.name || 'unreachable' };
+  }
+}
+
+/*
+ * createApi(sim, { meta, presets, uiDir, fuuz })
  *   meta:    { addressFields, identityFields, endpoints: (sim) => [{ label, url }], notes }
  *   presets: { list(): [{ id, title, description }], load(id): config }
  */
-export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI } = {}) {
+export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, fuuz = null } = {}) {
   const routes = [];
   const route = (method, pattern, fn) => {
     const keys = [];
@@ -62,11 +100,13 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI }
     dataTypes: Object.keys(DATA_TYPES), qualities: QUALITIES,
     generatorTypes: GENERATOR_TYPES, tagFaults: TAG_FAULTS, deviceFaults: DEVICE_FAULTS,
     limitTypes: LIMIT_TYPES, stepActions: STEP_ACTIONS,
-    presets: presets ? presets.list() : []
+    presets: presets ? presets.list() : [],
+    fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null
   });
 
   route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));
   route('GET', '/api/meta', metaView);
+  route('GET', '/api/fuuz/status', async () => (fuuz ? { gateway: await probeGateway(fuuz.gatewayProbe), clients: sim.clients.list().length } : [404, { error: 'not installed with a Fuuz gateway' }]));
   route('GET', '/api/snapshot', () => sim.snapshot());
 
   /* device */
