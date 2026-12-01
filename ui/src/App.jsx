@@ -144,7 +144,7 @@ function Shell({ mode, flip }) {
             {deviceFaults.length > 0 && <Box sx={{ ...barChip, color: '#ffe0a3' }}>{deviceFaults.length} device fault{deviceFaults.length > 1 ? 's' : ''}</Box>}
             {d.timeFactor !== 1 && <Box sx={barChip}>×{d.timeFactor}</Box>}
             <Tooltip title={gw.detail}>
-              <Box component="button" onClick={() => go('clients')} sx={{ ...barChip, border: 0, cursor: 'pointer', font: 'inherit', fontSize: 12 }} aria-label={'Fuuz gateway: ' + gw.label}>
+              <Box component="button" onClick={() => go('clients')} sx={{ ...barChip, border: 0, cursor: 'pointer', font: 'inherit', fontSize: 12 }} aria-label={(gw.publisher ? 'Broker: ' : 'Fuuz gateway: ') + gw.label}>
                 <StatusDot status={gw.tone} pulse={gw.tone === 'ok'} size={8} />{gw.short}
               </Box>
             </Tooltip>
@@ -197,7 +197,7 @@ function Shell({ mode, flip }) {
       <Box component="footer" sx={{ gridArea: 'foot', display: 'flex', alignItems: 'center', gap: 2, px: 1.5, bgcolor: mode === 'dark' ? '#242424' : '#e0e0e0', color: 'text.primary', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', borderTop: '1px solid var(--mes-divider)', zIndex: 2 }}>
         <span>{d ? <>Uptime: {fmtDuration(d.uptimeS)} · simulated {fmtDuration(d.simTimeS)}</> : '—'}</span>
         <Box sx={{ flex: 1 }} />
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }} title={gw.detail}><StatusDot status={gw.tone} size={8} />Fuuz gateway: {gw.label}</Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }} title={gw.detail}><StatusDot status={gw.tone} size={8} />{gw.publisher ? 'Broker' : 'Fuuz gateway'}: {gw.label}</Box>
         {state.meta?.host && !narrow && <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Icon name="building" size={14} />{state.meta.host.hostname} {state.meta.host.addresses?.[0]?.address}</Box>}
         {endpoint && !narrow && <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Icon name="link" size={14} />{endpoint.label} {endpoint.url}</Box>}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Icon name="users" size={14} />{state.clients.length} client{state.clients.length === 1 ? '' : 's'}</Box>

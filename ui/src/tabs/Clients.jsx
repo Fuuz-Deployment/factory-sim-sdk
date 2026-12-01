@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
-import { gatewayLink } from '../lib/gateway.js';
+import { byHost, gatewayLink } from '../lib/gateway.js';
 import { DenseTable } from '../kit/tables/DenseTable';
 import { Btn, Card, CardGrid, EmptyState, KpiTile, MONO, PageHead, Pill, RelativeTime, StatusDot, fmtAgo, useAction, useTick } from '../components.jsx';
 
@@ -23,10 +23,8 @@ const STATES = [
 /* Who is connected over the device's protocol, and whether the Fuuz gateway is polling. Rates refresh every 2 s. */
 export default function Clients({ state, notify, onError }) {
   const [busy, run] = useAction(onError);
-  const [list, setList] = useState(state.clients);
+  const list = state.clients;
   useTick(1000);
-  useEffect(() => { setList(state.clients); }, [state.clients]);
-  useEffect(() => { const t = setInterval(async () => { try { setList(await api('GET', '/api/clients')); } catch { /* offline */ } }, 2000); return () => clearInterval(t); }, []);
   const kick = id => run(async () => { await api('POST', `/api/clients/${id}/kick`, {}); notify('Disconnected ' + id); });
 
   const gw = gatewayLink(list, state.meta);
@@ -36,7 +34,7 @@ export default function Clients({ state, notify, onError }) {
     <Box>
       <PageHead title="Clients" question={`${list.length} connected over ${state.meta.app.protocol || 'the protocol'}.`} />
       <CardGrid min={360} sx={{ mb: 2 }}>
-        <Card title="Fuuz gateway heartbeat" hint="The gateway's polling, seen from the simulator">
+        <Card title={gw.publisher ? 'Broker link' : 'Fuuz gateway heartbeat'} hint={gw.publisher ? 'This simulator publishes; Fuuz reads at the broker' : "The gateway's polling, seen from the simulator"}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <StatusDot status={gw.tone} pulse={gw.tone === 'ok'} size={14} label={gw.label} />
@@ -47,14 +45,14 @@ export default function Clients({ state, notify, onError }) {
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
                 <KpiTile size="sm" label="Requests / s" value={(gw.rate || 0).toFixed(1)} status={gw.tone} />
                 <KpiTile size="sm" label="Last request" value={gw.quietS < 1 ? 'now' : Math.round(gw.quietS) + ' s'} unit={gw.quietS < 1 ? '' : 'ago'} status={gw.tone} />
-                <KpiTile size="sm" label="Gateways" value={gw.gateways.length} />
+                <KpiTile size="sm" label={byHost(gw.gateways).length === 1 ? 'Sessions' : 'Gateways'} value={byHost(gw.gateways).length === 1 ? gw.gateways.length : byHost(gw.gateways).length} />
               </Box>
             )}
-            {gw.gateways.map(c => (
-              <Box key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', p: 1, borderRadius: 1, bgcolor: 'var(--mes-bg-hover)', fontSize: 13 }}>
-                <Box component="span" sx={{ fontWeight: 600 }}>{hostName(c)}</Box>
-                <Box component="span" sx={MONO}>{addr(c).ip}</Box>
-                <Box component="span" sx={{ color: 'text.secondary' }}>connected <RelativeTime date={c.connectedAt} /></Box>
+            {byHost(gw.gateways).map(g => (
+              <Box key={g.key} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', p: 1, borderRadius: 1, bgcolor: 'var(--mes-bg-hover)', fontSize: 13 }}>
+                <Box component="span" sx={{ fontWeight: 600 }}>{hostName(g.first) || addr(g.first).ip}</Box>
+                <Box component="span" sx={MONO}>{addr(g.first).ip}</Box>
+                <Box component="span" sx={{ color: 'text.secondary' }}>{g.sessions > 1 ? `${g.sessions} sessions · ` : ''}{g.rate.toFixed(1)}/s · connected <RelativeTime date={g.connectedAt} /></Box>
               </Box>
             ))}
             {!resolved && list.length > 0 && (
@@ -83,10 +81,10 @@ export default function Clients({ state, notify, onError }) {
           <DenseTable label="Protocol clients" rows={list} rowKey={c => c.id}
             rowTone={c => (c.lastError ? 'warning' : null)}
             columns={[
-              { id: 'host', header: 'Host', minWidth: 200, value: c => hostName(c) || '', render: c => (
-                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+              { id: 'host', header: 'Host', width: 290, value: c => hostName(c) || '', render: c => (
+                <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, minWidth: 0, maxWidth: '100%' }}>
                   <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{hostName(c) || '—'}</Box>
-                  {c.gateway && <Pill tone="primary" size="sm">Gateway</Pill>}
+                  {c.gateway && <Box component="span" sx={{ flex: 'none' }}><Pill tone="primary" size="sm">Gateway</Pill></Box>}
                 </Box>
               ) },
               { id: 'ip', header: 'IP address', width: 140, mono: true, value: c => addr(c).ip },

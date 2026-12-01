@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
+import { byHost } from '../lib/gateway.js';
 import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn, download, useAction } from '../components.jsx';
 
 /*
@@ -99,14 +100,15 @@ export default function Config({ state, refresh, notify, onError }) {
         <Card title="Connected clients" hint={`${clients.length} connected over ${state.meta.app.protocol || 'the protocol'}.`}>
           {clients.length ? (
             <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, '& th': { textAlign: 'left', fontWeight: 600, fontSize: 12, color: 'text.secondary', pb: 0.5, borderBottom: '1px solid var(--mes-divider)' }, '& td': { py: 0.75, pr: 1, borderBottom: '1px solid var(--mes-divider)', verticalAlign: 'middle' }, '& tr:last-child td': { borderBottom: 0 } }}>
-              <thead><tr><th>Host</th><th>IP</th><th>Protocol</th><th /></tr></thead>
+              <thead><tr><th>Host</th><th>IP</th><th>Protocol</th><th style={{ textAlign: 'right' }}>Sessions</th><th /></tr></thead>
               <tbody>
-                {clients.map(c => (
-                  <tr key={c.id}>
-                    <td style={{ overflowWrap: 'anywhere' }}>{shortHost(c.host)}</td>
-                    <td><Box component="span" sx={MONO}>{c.ip || c.remote}</Box></td>
-                    <td>{c.protocol}</td>
-                    <td style={{ textAlign: 'right' }}>{c.gateway && <Pill size="sm" tone="ok">Gateway</Pill>}</td>
+                {byHost(clients).map(g => (
+                  <tr key={g.key}>
+                    <td style={{ overflowWrap: 'anywhere' }}>{shortHost(g.first.host)}</td>
+                    <td><Box component="span" sx={MONO}>{g.first.ip || g.first.remote}</Box></td>
+                    <td>{g.first.protocol}</td>
+                    <td style={{ textAlign: 'right' }}>{g.sessions}</td>
+                    <td style={{ textAlign: 'right' }}>{g.gateway && <Pill size="sm" tone="ok">Gateway</Pill>}</td>
                   </tr>
                 ))}
               </tbody>

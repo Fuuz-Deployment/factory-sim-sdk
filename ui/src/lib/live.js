@@ -53,7 +53,7 @@ function reducer(s, a) {
     case 'alarm': return { ...s, alarms: { ...s.alarms, active: a.active } };
     case 'fault': return { ...s, faults: { ...s.faults, active: a.active } };
     case 'scenario': return { ...s, scenarios: { ...s.scenarios, running: a.running } };
-    case 'client': return { ...s, clients: a.clients };
+    case 'client': case 'clients': return { ...s, clients: a.clients };
     case 'log': { const log = s.log.length >= LOG_MAX ? s.log.slice(-LOG_MAX + 1) : s.log.slice(); log.push(a.data); return { ...s, log }; }
     case 'clearLog': return { ...s, log: [] };
     default: return s;
@@ -96,7 +96,12 @@ export function useLive() {
       };
     };
     connect();
-    return () => { stop = true; clearTimeout(retry); ws?.close(); };
+    /* the WebSocket only announces connects and disconnects; request counters (the gateway heartbeat) are re-read every 2 s */
+    const poll = setInterval(async () => {
+      if (document.hidden) { return; }
+      try { dispatch({ type: 'clients', clients: await api('GET', '/api/clients') }); } catch { /* offline: the socket shows it */ }
+    }, 2000);
+    return () => { stop = true; clearTimeout(retry); clearInterval(poll); ws?.close(); };
   }, []);
 
   /* the snapshot is re-read after edits the WebSocket does not carry in full (groups, catalogs, scenarios) */

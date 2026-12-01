@@ -41,16 +41,16 @@ export function Banner({ kind = 'info', title, children, action }) {
 /* A section card that fills its grid cell, so cards in a row line up. */
 export function Card({ title, hint, right, children, pad = true, sx }) {
   return (
-    <SurfaceCard title={title} subtitle={hint} actions={right} flush={!pad} sx={{ height: '100%', ...sx }}>
+    <SurfaceCard title={title} subtitle={hint ? <Box component="span" sx={{ display: 'block', whiteSpace: 'normal' }}>{hint}</Box> : null} actions={right} flush={!pad} sx={{ height: '100%', ...sx }}>
       {children}
     </SurfaceCard>
   );
 }
 
-/* Equal-height card grid; `Span` children take two columns once there is room for three. */
+/* Equal-height card grid (auto-fit: two cards share a row instead of leaving a third column empty); `Span` children take two columns once there is room for three. */
 export function CardGrid({ children, min = 380, sx }) {
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`, gap: 2, alignItems: 'stretch', containerType: 'inline-size', ...sx }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, gap: 2, alignItems: 'stretch', containerType: 'inline-size', ...sx }}>
       {children}
     </Box>
   );
@@ -104,7 +104,7 @@ export function JsonArea({ value, onChange, minRows = 8, label }) {
 }
 
 export function FormGrid({ children, min = 200 }) {
-  return <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}px, 100%), 1fr))`, gap: 2, alignItems: 'start' }}>{children}</Box>;
+  return <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`, gap: 2, alignItems: 'start' }}>{children}</Box>;
 }
 export const Wide = ({ children }) => <Box sx={{ gridColumn: '1 / -1' }}>{children}</Box>;
 

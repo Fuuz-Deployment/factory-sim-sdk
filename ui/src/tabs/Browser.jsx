@@ -121,13 +121,13 @@ export default function Browser({ state, historyRef, notify, go }) {
                 onRowClick={t => { setSelected('tag:' + t.id); setExpanded(e => [...new Set([...e, ...(parentsOf.get('tag:' + t.id) || [])])]); }}
                 rowTone={t => (t.quality === 'bad' ? 'error' : t.quality === 'uncertain' ? 'warning' : null)}
                 columns={[
-                  { id: 'name', header: 'Tag', value: t => t.name, minWidth: 200 },
-                  { id: 'value', header: 'Value', width: 160, numeric: true, value: t => (typeof t.value === 'number' ? t.value : fmtValue(t.value, t)), render: t => <Box component="span" sx={MONO}>{fmtValue(t.value, t)}{t.unit ? ' ' + t.unit : ''}</Box> },
-                  { id: 'trend', header: 'Trend', width: 110, sortable: false, value: () => '', render: t => <Sparkline values={historyRef.current.get(t.id)} width={90} height={20} /> },
-                  { id: 'type', header: 'Type', width: 90, value: t => t.dataType, mono: true },
-                  { id: 'quality', header: 'Quality', width: 100, value: t => t.quality, render: t => <Pill size="sm" tone={QUALITY_TONE[t.quality] || 'neutral'}>{t.quality}</Pill> },
-                  { id: 'ts', header: 'Updated', width: 100, value: t => t.ts || 0, render: t => fmtTime(t.ts) },
-                  { id: 'rw', header: 'Access', width: 80, value: t => (t.writable ? 'RW' : 'R') }
+                  { id: 'name', header: 'Tag', value: t => t.name, minWidth: 180 },
+                  { id: 'value', header: 'Value', width: 140, numeric: true, value: t => (typeof t.value === 'number' ? t.value : fmtValue(t.value, t)), render: t => <Box component="span" sx={MONO}>{fmtValue(t.value, t)}{t.unit ? ' ' + t.unit : ''}</Box> },
+                  { id: 'trend', header: 'Trend', width: 92, sortable: false, value: () => '', render: t => <Sparkline values={historyRef.current.get(t.id)} width={72} height={20} /> },
+                  { id: 'type', header: 'Type', width: 76, value: t => t.dataType, mono: true },
+                  { id: 'quality', header: 'Quality', width: 88, value: t => t.quality, render: t => <Pill size="sm" tone={QUALITY_TONE[t.quality] || 'neutral'}>{t.quality}</Pill> },
+                  { id: 'ts', header: 'Updated', width: 84, value: t => t.ts || 0, render: t => fmtTime(t.ts) },
+                  { id: 'rw', header: 'RW', width: 52, value: t => (t.writable ? 'RW' : 'R') }
                 ]}
                 sx={{ height: 'calc(100vh - 250px)', minHeight: 320 }} />
             </Card>

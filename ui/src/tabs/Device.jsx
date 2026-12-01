@@ -1,14 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
+import IconButton from '@mui/material/IconButton';
 import { api } from '../lib/live.js';
 import {
-  Btn, Card, CardGrid, CopyButton, Errors, FormGrid, JsonArea, MONO, PageHead, SectionTitle, Segmented, SelectIn, Span, TextIn, Toggle,
+  Btn, Card, CardGrid, CopyButton, Errors, Icon, FormGrid, JsonArea, MONO, PageHead, SectionTitle, Segmented, SelectIn, Span, TextIn, Toggle,
   useAction, fmtDuration
 } from '../components.jsx';
 
@@ -127,7 +123,7 @@ export default function Device({ state, refresh, notify, onError }) {
             {(meta.endpoints || []).map(e => (
               <Box key={e.url} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.75, borderBottom: '1px solid var(--mes-divider)' }}>
                 <Typography variant="body2" color="text.secondary" sx={{ minWidth: 88, flex: 'none' }}>{e.label}</Typography>
-                <Box sx={{ ...MONO, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{e.url}</Box>
+                <Box title={e.url} sx={{ ...MONO, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.url}</Box>
                 <CopyButton value={e.url} label={'Copy ' + e.label} />
               </Box>
             ))}
@@ -160,22 +156,18 @@ export default function Device({ state, refresh, notify, onError }) {
               <TextIn label="Time acceleration (×)" hint="1 = real time; 60 = a minute per second" type="number" inputProps={{ min: 0.01, step: 'any' }} value={form.timeFactor} onChange={e => setForm({ ...form, timeFactor: e.target.value })} />
             </FormGrid>
             <SectionTitle>Rate groups</SectionTitle>
-            <Box sx={{ overflowX: 'auto' }}>
-              <Table size="small" aria-label="Rate groups">
-                <TableHead><TableRow><TableCell>Id</TableCell><TableCell>Name</TableCell><TableCell>Update ms</TableCell><TableCell align="right">Tags</TableCell><TableCell /></TableRow></TableHead>
-                <TableBody>
-                  {groups.map((g, i) => (
-                    <TableRow key={i}>
-                      <TableCell sx={{ minWidth: 110 }}><TextIn mono aria-label="Group id" value={g.id} onChange={e => setGroup(i, { id: e.target.value })} /></TableCell>
-                      <TableCell sx={{ minWidth: 120 }}><TextIn aria-label="Group name" value={g.name || ''} onChange={e => setGroup(i, { name: e.target.value })} /></TableCell>
-                      <TableCell sx={{ width: 120 }}><TextIn aria-label="Update ms" type="number" inputProps={{ min: 50, step: 50 }} value={g.updateMs} onChange={e => setGroup(i, { updateMs: e.target.value })} /></TableCell>
-                      <TableCell align="right">{state.tags.filter(t => t.group === g.id).length}</TableCell>
-                      <TableCell align="right"><Btn small kind="text" onClick={() => setGroups(groups.filter((_, j) => j !== i))}>Remove</Btn></TableCell>
-                    </TableRow>
-                  ))}
-                  {!groups.length && <TableRow><TableCell colSpan={5}><Typography variant="body2" color="text.secondary">No rate groups.</Typography></TableCell></TableRow>}
-                </TableBody>
-              </Table>
+            <Box role="table" aria-label="Rate groups" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr) 92px 44px 32px', gap: '8px 8px', alignItems: 'center' }}>
+              {['Id', 'Name', 'Update ms', 'Tags', ''].map((h, i) => <Typography key={i} role="columnheader" variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: i === 3 ? 'right' : 'left' }}>{h}</Typography>)}
+              {groups.map((g, i) => (
+                <React.Fragment key={i}>
+                  <TextIn mono aria-label="Group id" value={g.id} onChange={e => setGroup(i, { id: e.target.value })} />
+                  <TextIn aria-label="Group name" value={g.name || ''} onChange={e => setGroup(i, { name: e.target.value })} />
+                  <TextIn aria-label="Update ms" type="number" inputProps={{ min: 50, step: 50 }} value={g.updateMs} onChange={e => setGroup(i, { updateMs: e.target.value })} />
+                  <Typography variant="body2" sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{state.tags.filter(t => t.group === g.id).length}</Typography>
+                  <IconButton size="small" aria-label={'Remove group ' + g.id} title="Remove group" onClick={() => setGroups(groups.filter((_, j) => j !== i))}><Icon name="close" size={16} /></IconButton>
+                </React.Fragment>
+              ))}
+              {!groups.length && <Typography variant="body2" color="text.secondary" sx={{ gridColumn: '1 / -1' }}>No rate groups.</Typography>}
             </Box>
             <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
               <Btn small onClick={() => setGroups([...groups, { id: 'group' + (groups.length + 1), name: '', updateMs: 1000 }])}>Add group</Btn>

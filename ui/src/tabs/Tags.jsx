@@ -38,10 +38,10 @@ export default function Tags({ state, historyRef, notify, onError }) {
       </Box>
     ) },
     ...addrFields.map(f => ({ id: 'addr_' + f.key, header: f.label || f.key, width: 140, mono: true, value: t => fmtAddr(t.address?.[f.key]) })),
-    { id: 'type', header: 'Type', width: 90, mono: true, value: t => t.dataType + (t.arrayLength ? `[${t.arrayLength}]` : '') },
+    { id: 'type', header: 'Type', width: 80, mono: true, value: t => t.dataType + (t.arrayLength ? `[${t.arrayLength}]` : '') },
     { id: 'value', header: 'Value', width: 150, numeric: true, value: t => (typeof t.value === 'number' ? t.value : fmtValue(t.value, t)), title: t => JSON.stringify(t.value),
       render: t => <Box component="span" sx={MONO}>{fmtValue(t.value, t)}{t.unit ? ' ' + t.unit : ''}</Box> },
-    { id: 'trend', header: 'Trend', width: 110, sortable: false, value: () => '', render: t => <Sparkline values={historyRef.current.get(t.id)} width={90} height={20} /> },
+    { id: 'trend', header: 'Trend', width: 92, sortable: false, value: () => '', render: t => <Sparkline values={historyRef.current.get(t.id)} width={72} height={20} /> },
     { id: 'quality', header: 'Quality', width: 150, value: t => t.quality, render: t => (
       <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
         <Pill size="sm" tone={QUALITY_TONE[t.quality] || 'neutral'}>{t.quality}</Pill>
@@ -51,8 +51,8 @@ export default function Tags({ state, historyRef, notify, onError }) {
     { id: 'ts', header: 'Updated', width: 90, value: t => t.ts || 0, render: t => fmtTime(t.ts) },
     { id: 'rate', header: 'Rate', width: 120, value: t => rateOf(t) },
     { id: 'rw', header: 'RW', width: 56, value: t => (t.writable ? 'RW' : 'R') },
-    { id: 'actions', header: '', width: 260, pin: 'right', sortable: false, value: () => '', render: t => (
-      <Box sx={{ display: 'flex', gap: 0.25 }} onClick={e => e.stopPropagation()}>
+    { id: 'actions', header: '', width: 224, pin: 'right', sortable: false, value: () => '', render: t => (
+      <Box sx={{ display: 'flex', gap: 0.25, '& .MuiButton-root': { minWidth: 0, px: 1 } }} onClick={e => e.stopPropagation()}>
         <Btn small kind="text" onClick={() => setWriting(t)}>Write</Btn>
         <Btn small kind="text" onClick={() => setEdit({ mode: 'edit', tag: t })}>Edit</Btn>
         <Btn small kind="text" onClick={() => setEdit({ mode: 'add', tag: { ...strip(t), id: t.id + '_copy', name: t.name + ' (copy)' } })}>Clone</Btn>
