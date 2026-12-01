@@ -19,6 +19,7 @@ import { Banner, StatePill, fmtDuration } from './components.jsx';
 import { FuuzLogo } from './icons.jsx';
 import { gatewayLink } from './lib/gateway.js';
 import Device from './tabs/Device.jsx';
+import LiveView from './tabs/LiveView.jsx';
 import Browser from './tabs/Browser.jsx';
 import Tags from './tabs/Tags.jsx';
 import Faults from './tabs/Faults.jsx';
@@ -37,6 +38,7 @@ import Connect from './tabs/Connect.jsx';
  */
 const PAGES = [
   { id: 'connect', label: 'Connect to Fuuz', icon: 'link', C: Connect, fuuz: true, section: 'fuuz' },
+  { id: 'view', label: 'Live View', icon: 'eye', C: LiveView, section: 'simulate' },
   { id: 'device', label: 'Device & Rates', icon: 'machine', C: Device, section: 'simulate' },
   { id: 'browse', label: 'Tag Browser', icon: 'folder', C: Browser, section: 'simulate' },
   { id: 'tags', label: 'Tags', icon: 'tag', C: Tags, section: 'simulate' },
@@ -77,7 +79,7 @@ function Shell({ mode, flip }) {
   const fuuz = !!state.meta?.fuuz;
   const pages = PAGES.filter(p => !p.fuuz || fuuz);
   const known = id => PAGES.some(p => p.id === id);
-  const [tab, setTab] = useState(() => (known(location.hash.slice(1)) ? location.hash.slice(1) : 'device'));
+  const [tab, setTab] = useState(() => (known(location.hash.slice(1)) ? location.hash.slice(1) : 'view'));
   const narrow = useMediaQuery('(max-width: 900px)');
   const [collapsed, setCollapsed] = useState(() => stored('plant-sims.menu', 'open') === 'collapsed');
   const [drawer, setDrawer] = useState(false);
