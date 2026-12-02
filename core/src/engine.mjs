@@ -206,7 +206,13 @@ export class Simulator extends EventEmitter {
     let x = num(v, NaN);
     if (Number.isNaN(x) && typeof v === 'boolean') { x = v ? 1 : 0; }
     const sigma = num(t.noise?.sigma, 0);
-    if (sigma > 0) { x += sigma * rng.normal(); }
+    if (sigma > 0 && Number.isFinite(x)) {
+      /* noise never carries a value across the tag's range: a stopped line (speed 0, range 0..400) reads 0, not -1.2.
+         A generator value already outside the range is left as it is (faults such as outOfRange apply after this). */
+      const lo = num(t.range?.min, -Infinity), hi = num(t.range?.max, Infinity);
+      const y = x + sigma * rng.normal();
+      x = x >= lo && y < lo ? lo : x <= hi && y > hi ? hi : y;
+    }
     return x;
   }
 

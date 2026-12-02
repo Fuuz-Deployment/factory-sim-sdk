@@ -63,6 +63,19 @@ test('generators: expr follows the setpoint, follow lags, counter counts only wh
   assert.equal(sim.get('State').value, 'Idle');
 });
 
+test('noise never carries a value across its range (a stopped mixer reads 0, not -1.2)', () => {
+  const sim = make();
+  let min = Infinity, max = -Infinity;
+  sim.on('values', b => { for (const v of b) { if (v.id === 'Speed') { min = Math.min(min, v.value); max = Math.max(max, v.value); } } });
+  sim.write('SpeedSP', 0, 'client');
+  sim.advance(20000);
+  assert.ok(min >= 0, 'Speed at 0 rpm never reads below its range minimum, got ' + min);
+  sim.write('SpeedSP', 1800, 'client');
+  sim.advance(20000);
+  assert.ok(max <= 1800, 'Speed at 1800 rpm never reads above its range maximum, got ' + max);
+  assert.ok(max > 1790, 'noise still applies inside the range');
+});
+
 test('time factor speeds up process dynamics but not update cadence', () => {
   const c = preset(); c.device.timeFactor = 60;
   const sim = make(c);
