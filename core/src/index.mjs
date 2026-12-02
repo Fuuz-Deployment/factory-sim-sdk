@@ -117,7 +117,7 @@ export async function startSim(opts) {
   sim.on('config', () => store.saveSoon(() => sim.exportConfig()));
   sim.start();
 
-  const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir, fuuz: fuuzSetup(env) });
+  const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir, fuuz: fuuzSetup(env), routes: opts.routes });
   const port = +(env.UI_PORT || opts.uiPort || 8080);
   const host = env.UI_HOST || '0.0.0.0';
   await new Promise((res, rej) => { api.server.once('error', rej); api.server.listen(port, host, res); });

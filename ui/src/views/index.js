@@ -24,7 +24,8 @@ const VIEWS = {
   'opcua-food-plant': () => import('./FoodPlantView.jsx'),
   'opcua-aerospace': () => import('./AerospaceView.jsx'),
   'opcua-mes': () => import('./MesView.jsx'),
-  'bms-building': () => import('./BmsView.jsx')
+  'bms-building': () => import('./BmsView.jsx'),
+  'sap-ecc': () => import('./SapEccView.jsx')
 };
 
 const cache = new Map();
