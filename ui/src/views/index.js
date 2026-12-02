@@ -23,7 +23,8 @@ const VIEWS = {
   'mqtt-amr-fleet': () => import('./AmrFleetView.jsx'),
   'opcua-food-plant': () => import('./FoodPlantView.jsx'),
   'opcua-aerospace': () => import('./AerospaceView.jsx'),
-  'opcua-mes': () => import('./MesView.jsx')
+  'opcua-mes': () => import('./MesView.jsx'),
+  'bms-building': () => import('./BmsView.jsx')
 };
 
 const cache = new Map();
