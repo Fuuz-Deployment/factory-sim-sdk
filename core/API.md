@@ -45,6 +45,7 @@ JSON in and out, open CORS, no auth (private network). Errors: `{ error, details
 | `GET /api/log?since=<seq>` · `DELETE /api/log` · `PUT /api/log { on }` | decoded protocol trace (last 1000) |
 | `GET /api/config/export` · `POST /api/config/import` | the whole config |
 | `GET /api/presets` · `POST /api/config/reset { preset? }` | reset to a shipped preset |
+| app routes | `startSim({ routes: (route, sim) => … })` adds an app's own `/api/...` routes (e.g. `sap-ecc`'s `/api/ecc/*` object browser) |
 
 ## WebSocket `/ws`
 First message `{ type: 'hello', meta, snapshot }`, then:

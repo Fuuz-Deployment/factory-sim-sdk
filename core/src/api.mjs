@@ -92,8 +92,9 @@ async function probeGateway(url, ms = 2500) {
  * createApi(sim, { meta, presets, uiDir, fuuz })
  *   meta:    { addressFields, identityFields, endpoints: (sim) => [{ label, url }], notes }
  *   presets: { list(): [{ id, title, description }], load(id): config }
+ *   routes:  optional (route, sim) => void, to add the app's own /api/... routes
  */
-export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, fuuz = null } = {}) {
+export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, fuuz = null, routes: appRoutes = null } = {}) {
   const routes = [];
   const route = (method, pattern, fn) => {
     const keys = [];
@@ -187,6 +188,9 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     if (!cfg) { return [404, { error: 'no preset ' + id }]; }
     return sim.importConfig(cfg);
   });
+
+  /* app-specific routes (an app's own object browser etc.): appRoutes(route, sim), paths under /api/ */
+  if (typeof appRoutes === 'function') { appRoutes(route, sim); }
 
   /* ── static UI ── */
   const serveStatic = (req, res, url) => {
