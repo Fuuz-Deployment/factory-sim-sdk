@@ -115,6 +115,8 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     limitTypes: LIMIT_TYPES, stepActions: STEP_ACTIONS,
     presets: presets ? presets.list() : [],
     fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null,
+    /* the "all simulators" landing page; empty = the UI works it out (sims/portal: :8099 locally, port 80 on the tailnet) */
+    portalUrl: process.env.SIM_PORTAL_URL || null,
     host: hostInfo()
   });
 

@@ -26,6 +26,7 @@ const VIEWS = {
   'opcua-mes': () => import('./MesView.jsx'),
   'bms-building': () => import('./BmsView.jsx'),
   'sap-ecc': () => import('./SapEccView.jsx'),
+  'sap-s4hana': () => import('./SapS4View.jsx'),
   'zpl-printer': () => import('./PrinterView.jsx')
 };
 
