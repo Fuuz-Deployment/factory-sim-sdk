@@ -3,7 +3,7 @@
  *
  * useLive() opens /ws, takes the hello snapshot, and applies every event to one state object:
  *   { connected, meta, device, tags: [..], alarms: { active, catalog }, faults: { active, random },
- *     scenarios: { defined, running }, clients, groups, model, log: [..] }
+ *     scenarios: { defined, running }, postings: { defined, status, history }, clients, groups, model, log: [..] }
  * Tag history for sparklines is kept outside React state (historyRef) to avoid re-rendering on it.
  */
 import { useEffect, useReducer, useRef } from 'react';
@@ -53,6 +53,7 @@ function reducer(s, a) {
     case 'alarm': return { ...s, alarms: { ...s.alarms, active: a.active } };
     case 'fault': return { ...s, faults: { ...s.faults, active: a.active } };
     case 'scenario': return { ...s, scenarios: { ...s.scenarios, running: a.running } };
+    case 'posting': return { ...s, postings: a.postings };
     case 'client': case 'clients': return { ...s, clients: a.clients };
     case 'log': { const log = s.log.length >= LOG_MAX ? s.log.slice(-LOG_MAX + 1) : s.log.slice(); log.push(a.data); return { ...s, log }; }
     case 'clearLog': return { ...s, log: [] };
@@ -63,11 +64,12 @@ function reducer(s, a) {
 function fromSnapshot(sn) {
   return {
     device: sn.device, tags: sn.tags, groups: sn.groups, model: sn.model, settings: sn.settings || {},
-    alarms: sn.alarms, faults: sn.faults, scenarios: sn.scenarios, clients: sn.clients, app: sn.app
+    alarms: sn.alarms, faults: sn.faults, scenarios: sn.scenarios, clients: sn.clients, app: sn.app,
+    postings: sn.postings || { defined: [], status: [], history: [] }
   };
 }
 
-const INITIAL = { connected: false, meta: null, device: null, tags: [], groups: [], model: null, alarms: { active: [], catalog: [] }, faults: { active: [], random: [] }, scenarios: { defined: [], running: [] }, clients: [], log: [] };
+const INITIAL = { connected: false, meta: null, device: null, tags: [], groups: [], model: null, alarms: { active: [], catalog: [] }, faults: { active: [], random: [] }, scenarios: { defined: [], running: [] }, postings: { defined: [], status: [], history: [] }, clients: [], log: [] };
 
 export function useLive() {
   const [state, dispatch] = useReducer(reducer, INITIAL);

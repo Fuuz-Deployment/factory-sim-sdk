@@ -261,7 +261,7 @@ function Andon({ s, hmi }) {
 
 /* ---- the line ----------------------------------------------------------------------------------- */
 
-/* a PET bottle standing on the belt at (bx, BELT); stage 0 empty, 1 filled, 2 capped, 3 labelled */
+/* a PET bottle standing on the belt at (bx, BELT); stage 0 empty, 1 filled, 2 capped, 3 labeled */
 function Bottle({ bx, stage, fill = 1 }) {
   const by = BELT;
   return (

@@ -183,13 +183,13 @@ function TagEditor({ meta, groups, tags, mode, tag: initial, onClose, notify }) 
                 const up = patch => set({ alarms: t.alarms.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
                 return (
                   <TableRow key={i}>
-                    <TableCell sx={{ minWidth: 110 }}><SelectIn value={a.type} onChange={e => up({ type: e.target.value })} options={meta.limitTypes} /></TableCell>
-                    <TableCell><TextIn width={100} type="number" inputProps={{ step: 'any' }} value={a.limit ?? ''} onChange={e => up({ limit: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn width={100} type="number" inputProps={{ step: 'any' }} value={a.deadband ?? ''} onChange={e => up({ deadband: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn width={90} type="number" inputProps={{ step: 'any' }} value={a.delayS ?? ''} onChange={e => up({ delayS: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn width={90} type="number" inputProps={{ min: 1, max: 1000 }} value={a.severity ?? ''} onChange={e => up({ severity: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn width={110} mono value={a.code ?? ''} onChange={e => up({ code: e.target.value || undefined })} /></TableCell>
-                    <TableCell sx={{ minWidth: 180 }}><TextIn value={a.text ?? ''} onChange={e => up({ text: e.target.value || undefined })} /></TableCell>
+                    <TableCell sx={{ minWidth: 110 }}><SelectIn ariaLabel={`Limit alarm ${i + 1} type`} value={a.type} onChange={e => up({ type: e.target.value })} options={meta.limitTypes} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} limit`} width={100} type="number" inputProps={{ step: 'any' }} value={a.limit ?? ''} onChange={e => up({ limit: +e.target.value })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} deadband`} width={100} type="number" inputProps={{ step: 'any' }} value={a.deadband ?? ''} onChange={e => up({ deadband: +e.target.value })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} delay, s`} width={90} type="number" inputProps={{ step: 'any' }} value={a.delayS ?? ''} onChange={e => up({ delayS: +e.target.value })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} severity`} width={90} type="number" inputProps={{ min: 1, max: 1000 }} value={a.severity ?? ''} onChange={e => up({ severity: +e.target.value })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} code`} width={110} mono value={a.code ?? ''} onChange={e => up({ code: e.target.value || undefined })} /></TableCell>
+                    <TableCell sx={{ minWidth: 180 }}><TextIn ariaLabel={`Limit alarm ${i + 1} text`} value={a.text ?? ''} onChange={e => up({ text: e.target.value || undefined })} /></TableCell>
                     <TableCell><Btn small kind="text" color="error" onClick={() => set({ alarms: t.alarms.filter((_, j) => j !== i) })}>Remove</Btn></TableCell>
                   </TableRow>
                 );

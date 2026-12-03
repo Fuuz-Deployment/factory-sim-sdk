@@ -109,6 +109,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     settingsFields: meta.settingsFields || [],
     endpoints: typeof meta.endpoints === 'function' ? meta.endpoints(sim) : (meta.endpoints || []),
     notes: meta.notes || null,
+    postingTopic: typeof meta.postingTopic === 'function' ? meta.postingTopic(sim) : (meta.postingTopic || null),
     dataTypes: Object.keys(DATA_TYPES), qualities: QUALITIES,
     generatorTypes: GENERATOR_TYPES, tagFaults: TAG_FAULTS, deviceFaults: DEVICE_FAULTS,
     limitTypes: LIMIT_TYPES, stepActions: STEP_ACTIONS,
@@ -156,13 +157,20 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
   route('PUT', '/api/faults/random', ({ body }) => sim.setRandomFaults(Array.isArray(body) ? body : body.random));
 
   /* alarms */
-  route('GET', '/api/alarms', () => ({ active: sim.alarms.list(), catalog: sim.cfg.alarms }));
+  route('GET', '/api/alarms', () => ({ active: sim.alarms.list(), catalog: sim.cfg.alarms, ackTags: sim.cfg.alarmAck || {} }));
+  route('PUT', '/api/alarms/ack-tags', ({ body }) => sim.setAlarmAck(body));
   route('GET', '/api/alarms/history', () => sim.alarms.history);
   route('PUT', '/api/alarms/catalog', ({ body }) => sim.setAlarmCatalog(Array.isArray(body) ? body : body.catalog));
   route('POST', '/api/alarms/ack-all', () => sim.ackAllAlarms());
   route('POST', '/api/alarms/:id/raise', ({ params, body }) => sim.raiseAlarm(decodeURIComponent(params.id), body));
   route('POST', '/api/alarms/:id/clear', ({ params }) => sim.clearAlarm(decodeURIComponent(params.id)));
   route('POST', '/api/alarms/:id/ack', ({ params }) => sim.ackAlarm(decodeURIComponent(params.id)));
+
+  /* production postings */
+  route('GET', '/api/postings', () => sim.postingsView());
+  route('PUT', '/api/postings', ({ body }) => sim.setPostings(Array.isArray(body) ? body : body.postings));
+  route('POST', '/api/postings/:id/post', ({ params }) => [201, sim.postNow(params.id)]);
+  route('POST', '/api/postings/:id/ack', ({ params }) => sim.ackPosting(params.id));
 
   /* scenarios */
   route('GET', '/api/scenarios', () => ({ defined: sim.cfg.scenarios, running: sim.scenarios.list(sim.simT) }));
@@ -262,6 +270,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     alarm: e => broadcast({ type: 'alarm', data: e, active: sim.alarms.list() }),
     fault: e => broadcast({ type: 'fault', data: e, active: sim.faults.list() }),
     scenario: e => broadcast({ type: 'scenario', data: e, running: sim.scenarios.list(sim.simT) }),
+    posting: e => broadcast({ type: 'posting', data: e, postings: sim.postingsView() }),
     client: e => broadcast({ type: 'client', data: e, clients: sim.clients.list() }),
     log: e => broadcast({ type: 'log', data: e }),
     config: () => broadcast({ type: 'config' })

@@ -3,7 +3,8 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
 import { byHost } from '../lib/gateway.js';
-import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn, download, useAction } from '../components.jsx';
+import { DenseTable } from '../kit/tables/DenseTable';
+import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn, download, useAction, useConfirm } from '../components.jsx';
 
 /*
  * Where this simulator runs (host, addresses, endpoints: what a Fuuz gateway should point at), who is
@@ -12,6 +13,9 @@ import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn
  */
 
 /* a two-column definition list */
+/* height for a DenseTable showing up to `max` rows (header + rows + footer) */
+const tableH = (n, max = 8) => 32 + Math.max(2, Math.min(n, max)) * 32 + 44;
+
 function Facts({ rows }) {
   return (
     <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: '6px 16px', m: 0, fontSize: 13, alignItems: 'center' }}>
@@ -47,6 +51,7 @@ export default function Config({ state, refresh, notify, onError }) {
   const [mode, setMode] = useState('merge');
   const [err, setErr] = useState(null);
   const [busy, run] = useAction(e => { setErr(e); onError(e); });
+  const confirm = useConfirm();
 
   const readFile = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(f); });
   const importConfig = file => run(async () => { setErr(null); const cfg = JSON.parse(await readFile(file)); await api('POST', '/api/config/import', cfg); await refresh(); notify('Config imported'); });
@@ -58,7 +63,7 @@ export default function Config({ state, refresh, notify, onError }) {
     notify(`Imported: ${r.tags} tags${r.droppedReferences ? `, ${r.droppedReferences} scenario / random-fault references dropped` : ''}`);
   });
   const reset = () => run(async () => {
-    if (!confirm(`Reset to preset "${preset}"? Every tag, alarm, scenario and the device name go back to the preset. Export first if you want to keep this config.`)) { return; }
+    if (!await confirm({ title: `Reset to preset "${preset}"?`, body: 'Every tag, alarm, scenario and the device name go back to the preset. Export first if you want to keep this config.', danger: true, confirmLabel: 'Reset' })) { return; }
     await api('POST', '/api/config/reset', { preset });
     await refresh();
     notify('Reset to ' + preset);
@@ -99,20 +104,14 @@ export default function Config({ state, refresh, notify, onError }) {
 
         <Card title="Connected clients" hint={`${clients.length} connected over ${state.meta.app.protocol || 'the protocol'}.`}>
           {clients.length ? (
-            <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, '& th': { textAlign: 'left', fontWeight: 600, fontSize: 12, color: 'text.secondary', pb: 0.5, borderBottom: '1px solid var(--mes-divider)' }, '& td': { py: 0.75, pr: 1, borderBottom: '1px solid var(--mes-divider)', verticalAlign: 'middle' }, '& tr:last-child td': { borderBottom: 0 } }}>
-              <thead><tr><th>Host</th><th>IP</th><th>Protocol</th><th style={{ textAlign: 'right' }}>Sessions</th><th /></tr></thead>
-              <tbody>
-                {byHost(clients).map(g => (
-                  <tr key={g.key}>
-                    <td style={{ overflowWrap: 'anywhere' }}>{shortHost(g.first.host)}</td>
-                    <td><Box component="span" sx={MONO}>{g.first.ip || g.first.remote}</Box></td>
-                    <td>{g.first.protocol}</td>
-                    <td style={{ textAlign: 'right' }}>{g.sessions}</td>
-                    <td style={{ textAlign: 'right' }}>{g.gateway && <Pill size="sm" tone="ok">Gateway</Pill>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </Box>
+            <DenseTable label="Connected clients" rows={byHost(clients)} rowKey={g => g.key} stateKey={false} pageSize={0} sx={{ height: tableH(byHost(clients).length) }}
+              columns={[
+                { id: 'host', header: 'Host', minWidth: 140, value: g => shortHost(g.first.host) },
+                { id: 'ip', header: 'IP', mono: true, width: 150, value: g => g.first.ip || g.first.remote },
+                { id: 'protocol', header: 'Protocol', width: 120, value: g => g.first.protocol },
+                { id: 'sessions', header: 'Sessions', numeric: true, width: 90, value: g => g.sessions },
+                { id: 'role', header: 'Role', width: 100, value: g => (g.gateway ? 'Gateway' : ''), render: g => (g.gateway ? <Pill size="sm" tone="ok">Gateway</Pill> : null) }
+              ]} />
           ) : <Typography variant="body2" color="text.secondary">No clients connected.</Typography>}
           {clients.length > 0 && !resolved && <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>Host names and gateway detection need the updated simulator core (rebuild this simulator's image).</Typography>}
         </Card>

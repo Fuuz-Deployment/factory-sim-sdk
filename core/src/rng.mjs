@@ -9,7 +9,7 @@
  *   sfc32  — the generator (fast, 128-bit state, passes PractRand to large sizes)
  *   cyrb128 — string → 4×32-bit seed
  *   gauss  — Box–Muller with the spare cached
- *   pink   — Paul Kellet's "economy" 1/f filter over the stream's white noise, normalised to σ = 1
+ *   pink   — Paul Kellet's "economy" 1/f filter over the stream's white noise, normalized to σ = 1
  */
 
 export function cyrb128(str) {
@@ -29,7 +29,7 @@ export function cyrb128(str) {
   return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
 }
 
-/* Kellet economy pink filter coefficients and the analytic variance used to normalise it. */
+/* Kellet economy pink filter coefficients and the analytic variance used to normalize it. */
 const PA = [0.99765, 0.963, 0.57];
 const PC = [0.0990460, 0.2965164, 1.0526913];
 const PW = 0.1848;

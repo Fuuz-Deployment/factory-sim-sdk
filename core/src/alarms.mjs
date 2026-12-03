@@ -81,6 +81,18 @@ export class Alarms {
     return out;
   }
 
+  /* Acknowledge by any reference a client knows: the record key, the catalog / limit id, or the alarm code.
+   * Returns [] when nothing unacknowledged matches. */
+  ackRef(ref, now) {
+    const want = String(ref ?? '').trim();
+    if (!want) { return []; }
+    const out = [];
+    for (const r of [...this.records.values()]) {
+      if (!r.acked && (r.key === want || String(r.id) === want || String(r.code) === want)) { out.push(...this.ack(r.key, now)); }
+    }
+    return out;
+  }
+
   ackAll(now) { const out = []; for (const k of [...this.records.keys()]) { out.push(...this.ack(k, now)); } return out; }
 
   /* Evaluate a tag's limit alarms against its (faulted) value. */

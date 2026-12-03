@@ -13,7 +13,7 @@ import { ToastProvider, useToast } from './kit/components/Feedback';
 import { StatusDot } from './kit/components/Status';
 import { Icon } from './kit/components/icons';
 import { useLive } from './lib/live.js';
-import { Banner, StatePill, fmtDuration } from './components.jsx';
+import { Banner, StatePill, Pill, DialogsProvider, fmtDuration } from './components.jsx';
 import { FuuzLogo } from './icons.jsx';
 import { gatewayLink } from './lib/gateway.js';
 import Device from './tabs/Device.jsx';
@@ -23,6 +23,7 @@ import Tags from './tabs/Tags.jsx';
 import Faults from './tabs/Faults.jsx';
 import Alarms from './tabs/Alarms.jsx';
 import Scenarios from './tabs/Scenarios.jsx';
+import Postings from './tabs/Postings.jsx';
 import Clients from './tabs/Clients.jsx';
 import Log from './tabs/Log.jsx';
 import Config from './tabs/Config.jsx';
@@ -43,12 +44,14 @@ const PAGES = [
   { id: 'faults', label: 'Faults', icon: 'wrench', C: Faults, section: 'simulate' },
   { id: 'alarms', label: 'Alarms', icon: 'bell', C: Alarms, section: 'simulate' },
   { id: 'scenarios', label: 'Scenarios', icon: 'play', C: Scenarios, section: 'simulate' },
+  { id: 'posting', label: 'Production Posting', icon: 'box', C: Postings, section: 'simulate' },
   { id: 'clients', label: 'Clients', icon: 'users', C: Clients, section: 'monitor' },
   { id: 'log', label: 'Protocol Log', icon: 'list', C: Log, section: 'monitor' },
   { id: 'config', label: 'Config', icon: 'settings', C: Config, section: 'admin' }
 ];
 const SECTIONS = [['fuuz', 'Fuuz'], ['simulate', 'Simulate'], ['monitor', 'Monitor'], ['admin', 'Administration']];
-const AMBER = '#ffa000', INK = 'rgba(0,0,0,0.87)';
+/* Fuuz amber chrome, from the kit's tokens: the bar is the primary color with its ink. */
+const AMBER = 'var(--mes-primary)', INK = 'var(--mes-primary-ink)';
 
 function stored(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, v); } catch { /* blocked */ } }
@@ -63,7 +66,7 @@ export default function App() {
       <KitTheme mode={mode} density="compact">
         <CssBaseline />
         <ToastProvider position="bottom-right">
-          <Shell mode={mode} flip={flip} />
+          <DialogsProvider><Shell mode={mode} flip={flip} /></DialogsProvider>
         </ToastProvider>
       </KitTheme>
     </ThemeProvider>
@@ -124,7 +127,7 @@ function Shell({ mode, flip }) {
       )} />
   );
 
-  const barChip = { bgcolor: 'rgba(0,0,0,0.78)', color: '#fff', px: 1, height: 22, borderRadius: '11px', display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' };
+  const barChip = { bgcolor: 'var(--mes-secondary)', color: 'var(--mes-secondary-ink)', px: 1, height: 22, borderRadius: '11px', display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' };
 
   return (
     <Box sx={{ height: '100vh', display: 'grid', overflow: 'hidden', gridTemplateRows: '48px minmax(0, 1fr) 28px', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'auto minmax(0, 1fr)', gridTemplateAreas: narrow ? '"bar" "main" "foot"' : '"bar bar" "menu main" "foot foot"' }}>
@@ -132,17 +135,17 @@ function Shell({ mode, flip }) {
       {/* app bar: Fuuz amber, as on build.mfgx.fuuz.app */}
       <Box component="header" sx={{ gridArea: 'bar', display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, bgcolor: AMBER, color: INK, minWidth: 0, zIndex: 3 }}>
         <IconButton size="small" onClick={() => (narrow ? setDrawer(v => !v) : setMenu(!collapsed))} aria-label="Toggle menu" sx={{ color: INK, borderRadius: 1, p: 0.5, ml: -0.5 }}><Icon name="menu" size={20} /></IconButton>
-        <Box sx={{ color: '#201D2E', display: 'grid', flex: 'none' }}><FuuzLogo height={32} /></Box>
+        <Box sx={{ color: INK, display: 'grid', flex: 'none' }}><FuuzLogo height={32} /></Box>
         <Typography component="h1" noWrap sx={{ fontSize: narrow ? 22 : 30, fontWeight: 300, lineHeight: 1, minWidth: 0, color: INK }}>{page.label}</Typography>
         <Box sx={{ flex: 1 }} />
         {d && !narrow && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <StatePill state={d.state} label={d.state + (d.stateHeld ? ' (held)' : '')} />
-            <Box sx={{ ...barChip, color: d.running ? '#9be7a0' : '#ffb3b1' }}>{d.running ? 'RUN' : 'STOP'}</Box>
-            {!d.link?.powered && <Box sx={{ ...barChip, color: '#ffb3b1' }}>POWER OFF</Box>}
-            {d.link?.powered && !d.link?.up && <Box sx={{ ...barChip, color: '#ffb3b1' }}>LINK DOWN</Box>}
-            {deviceFaults.length > 0 && <Box sx={{ ...barChip, color: '#ffe0a3' }}>{deviceFaults.length} device fault{deviceFaults.length > 1 ? 's' : ''}</Box>}
-            {d.timeFactor !== 1 && <Box sx={barChip}>×{d.timeFactor}</Box>}
+            <Pill tone={d.running ? 'ok' : 'error'} variant="solid" size="sm">{d.running ? 'RUN' : 'STOP'}</Pill>
+            {!d.link?.powered && <Pill tone="error" variant="solid" size="sm">POWER OFF</Pill>}
+            {d.link?.powered && !d.link?.up && <Pill tone="error" variant="solid" size="sm">LINK DOWN</Pill>}
+            {deviceFaults.length > 0 && <Pill tone="warning" variant="solid" size="sm">{deviceFaults.length} device fault{deviceFaults.length > 1 ? 's' : ''}</Pill>}
+            {d.timeFactor !== 1 && <Pill tone="neutral" variant="solid" size="sm">×{d.timeFactor}</Pill>}
             <Tooltip title={gw.detail}>
               <Box component="button" onClick={() => go('clients')} sx={{ ...barChip, border: 0, cursor: 'pointer', font: 'inherit', fontSize: 12 }} aria-label={(gw.publisher ? 'Broker: ' : 'Fuuz gateway: ') + gw.label}>
                 <StatusDot status={gw.tone} pulse={gw.tone === 'ok'} size={8} />{gw.short}
@@ -157,7 +160,7 @@ function Shell({ mode, flip }) {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 'none' }}>
             <Box sx={{ textAlign: 'right' }}>
               <Typography sx={{ fontSize: 13, fontWeight: 500, lineHeight: 1.2, color: INK }}>{app?.title || 'Equipment simulator'}</Typography>
-              <Typography sx={{ fontSize: 11, color: 'rgba(0,0,0,0.66)', lineHeight: 1.2 }}>{app?.protocol}{app?.version ? ` · v${app.version}` : ''}</Typography>
+              <Typography sx={{ fontSize: 11, color: INK, opacity: 0.8, lineHeight: 1.2 }}>{app?.protocol}{app?.version ? ` · v${app.version}` : ''}</Typography>
             </Box>
           </Box>
         )}
@@ -176,7 +179,7 @@ function Shell({ mode, flip }) {
       </Box>
 
       {/* status footer */}
-      <Box component="footer" sx={{ gridArea: 'foot', display: 'flex', alignItems: 'center', gap: 2, px: 1.5, bgcolor: mode === 'dark' ? '#242424' : '#e0e0e0', color: 'text.primary', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', borderTop: '1px solid var(--mes-divider)', zIndex: 2 }}>
+      <Box component="footer" sx={{ gridArea: 'foot', display: 'flex', alignItems: 'center', gap: 2, px: 1.5, bgcolor: 'var(--mes-bg-table-header)', color: 'text.primary', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', borderTop: '1px solid var(--mes-divider)', zIndex: 2 }}>
         <span>{d ? <>Uptime: {fmtDuration(d.uptimeS)} · simulated {fmtDuration(d.simTimeS)}</> : '—'}</span>
         <Box sx={{ flex: 1 }} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }} title={gw.detail}><StatusDot status={gw.tone} size={8} />{gw.publisher ? 'Broker' : 'Fuuz gateway'}: {gw.label}</Box>

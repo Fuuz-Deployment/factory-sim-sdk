@@ -1,6 +1,6 @@
 /*
  * BmsView.jsx — the bms-building simulator: a two-floor office and light-assembly building in section.
- * Sky and weather, the roof with AHU-1, AHU-2 and the cooling tower, eight zones coloured by their space
+ * Sky and weather, the roof with AHU-1, AHU-2 and the cooling tower, eight zones colored by their space
  * temperature (with people, lights and VAV airflow), the plant room (chiller, pumps, boiler), and the
  * building automation controller with its meters. Original line art; everything comes from live tags.
  *
@@ -27,7 +27,7 @@ const LIGHT = { Z101: 'LT101', Z102: 'LT102', Z103: 'LT103', Z104: 'LT104', Z201
 const MODES = ['UNOCCUPIED', 'OCCUPIED', 'WARMUP', 'COOLDOWN', 'STOPPED', 'FIRE SHUTDOWN'];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : 0));
 
-/* space temperature → colour: blue (cold) · green (in band) · amber · red (hot) */
+/* space temperature → color: blue (cold) · green (in band) · amber · red (hot) */
 function tempColor(t, lo, hi) {
   if (!Number.isFinite(t)) { return '#555'; }
   if (t < lo - 3) { return '#2f6fb8'; }
@@ -267,7 +267,7 @@ export default function BmsView({ s, hmi }) {
         <Readout x={858} y={470} w={120} label="AHU-2 static" value={fix(s.num('AHU2_DuctStatic'), 2)} unit="inWC" />
         <Readout x={730} y={506} w={120} label="Exterior lights" value={s.bool('LTEXT_On') ? `${fix(s.num('LTEXT_Level'), 0)}%` : 'OFF'} tone={s.bool('LTEXT_On') ? undefined : 'warn'} />
         <Readout x={858} y={506} w={120} label="Economizer 1 · 2" value={`${s.bool('AHU1_Economizer') ? 'ON' : 'off'} · ${s.bool('AHU2_Economizer') ? 'ON' : 'off'}`} />
-        <text x={730} y={562} fontSize={7} fill="#3a3f45" fontFamily={SANS}>Zone colours: blue below the heating setpoint,</text>
+        <text x={730} y={562} fontSize={7} fill="#3a3f45" fontFamily={SANS}>Zone colors: blue below the heating setpoint,</text>
         <text x={730} y={572} fontSize={7} fill="#3a3f45" fontFamily={SANS}>green in band, amber / red above cooling.</text>
         <text x={730} y={582} fontSize={7} fill="#3a3f45" fontFamily={SANS}>Tap a blue value to change it; OVR = override.</text>
         <Led x={736} y={604} color="green" mode={led(s.bool('BLD_Occupied'))} title="Occupied" />

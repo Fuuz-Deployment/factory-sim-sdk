@@ -11,15 +11,19 @@
  *   scenarios: [ { id, name, description, steps: [ … ] } ]    (scenarios.mjs)
  *   randomFaults: [ { type, target, params, mtbfS, durationS, enabled } ]
  *   settings: { … }                                           app-defined (opts.validateSettings checks it)
+ *   postings: [ { id, name, counter, everyN, fields, … } ]   production postings (postings.mjs)
+ *   alarmAck: { tag?, allTag? }   acknowledgment from clients: write an alarm key, id or code to `tag`
+ *             (string or numeric, writable), or true to `allTag` (bool, writable); the simulator acks and resets it
  * }
  * tag = { id, name, description, dataType, arrayLength?, maxLength?, unit, range: {min,max},
  *         writable, updateMs?, group?, generator, noise: {sigma}, decimals, alarms: [], address: {} }
  */
-import { DATA_TYPES } from './types.mjs';
+import { DATA_TYPES, isNumericType } from './types.mjs';
 import { GENERATOR_TYPES, validateGenerator } from './generators.mjs';
 import { validateLimit } from './alarms.mjs';
 import { validateFault } from './faults.mjs';
 import { validateSteps } from './scenarios.mjs';
+import { validatePostings } from './postings.mjs';
 
 export const TAG_ID = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const MIN_UPDATE_MS = 50;
@@ -51,6 +55,8 @@ export function normalizeConfig(c) {
   cfg.alarms = Array.isArray(cfg.alarms) ? cfg.alarms : [];
   cfg.scenarios = Array.isArray(cfg.scenarios) ? cfg.scenarios : [];
   cfg.randomFaults = Array.isArray(cfg.randomFaults) ? cfg.randomFaults : [];
+  cfg.postings = Array.isArray(cfg.postings) ? cfg.postings : [];
+  cfg.alarmAck = cfg.alarmAck && typeof cfg.alarmAck === 'object' && !Array.isArray(cfg.alarmAck) ? cfg.alarmAck : {};
   cfg.settings = cfg.settings && typeof cfg.settings === 'object' && !Array.isArray(cfg.settings) ? cfg.settings : {};
   return cfg;
 }
@@ -118,6 +124,8 @@ export function validateConfig(cfg, { validateAddress, validateIdentity, validat
     add('scenarios.' + (s.id || i), validateSteps(s.steps, { tagIds, alarmIds, states }));
   });
   (cfg.randomFaults || []).forEach((f, i) => add(`randomFaults[${i}]`, validateFault(f, tagIds)));
+  errs.push(...validatePostings(cfg.postings || [], new Map((cfg.tags || []).map(t => [t.id, t]))));
+  add('alarmAck', validateAlarmAck(cfg.alarmAck, new Map((cfg.tags || []).map(t => [t.id, t]))));
   return errs;
 }
 
@@ -175,4 +183,22 @@ export function csvToTags(text) {
     t.address = json(o.address, {});
     return normalizeTag(t);
   });
+}
+
+/* alarmAck: the tags a client writes to acknowledge alarms (see the config comment at the top). */
+export const alarmAckTags = a => [a?.tag, a?.allTag].filter(Boolean);
+export function validateAlarmAck(a, tags) {
+  const errs = [];
+  if (!a) { return errs; }
+  const check = (k, ok, what) => {
+    if (!a[k]) { return; }
+    const t = tags.get(a[k]);
+    if (!t) { errs.push(k + ': no tag ' + a[k]); return; }
+    if (t.arrayLength > 1 || !ok(t.dataType)) { errs.push(k + ': ' + a[k] + ' must be ' + what); }
+    if (!t.writable) { errs.push(k + ': ' + a[k] + ' must be writable by clients (Client access: read / write)'); }
+  };
+  check('tag', dt => dt === 'string' || isNumericType(dt), 'a string or numeric scalar tag');
+  check('allTag', dt => dt === 'bool', 'a bool tag');
+  if (a.tag && a.tag === a.allTag) { errs.push('tag and allTag must be different tags'); }
+  return errs;
 }

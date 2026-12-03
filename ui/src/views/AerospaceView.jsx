@@ -121,8 +121,8 @@ function Cleanroom({ s, hmi, plant }) {
   const p2 = clamp(s.num('LAY2_PlyCount') / Math.max(1, s.num('LAY2_PlyTotal')));
   const tows = Math.round(clamp(s.num('LAY1_TowsActive'), 0, 16));
   const lifeLeft = s.num('PREPREG_OutLifeRemainingH'), lifeLim = s.num('PREPREG_OutLifeLimitH') || 720;
-  const editLot = () => {
-    const v = window.prompt('New prepreg material lot', String(s.tag('PREPREG_MaterialLot') || ''));
+  const editLot = async () => {
+    const v = await hmi.ask({ title: 'Prepreg material lot', label: 'New lot', value: String(s.tag('PREPREG_MaterialLot') || ''), submitLabel: 'Write', mono: true });
     if (v && v.trim()) { hmi.write('PREPREG_MaterialLot', v.trim(), 'Material lot'); }
   };
   return (

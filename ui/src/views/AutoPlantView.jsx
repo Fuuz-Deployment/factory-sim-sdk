@@ -5,7 +5,7 @@
  *   BODY      underbody / framing / respot cells: spot-welding robots swing and throw sparks while the
  *             cell runs, bodies index at the BIW cycle time; tap the weld current setpoint to change it
  *   PAINT     pretreatment and e-coat dips, ovens, base / clear coat booths with spray robots in the
- *             live colour, painted body store level
+ *             live color, painted body store level
  *   ASSEMBLY  the GA line: car bodies on skillets move at LineSpeed, takt bar, andon cord with the lamp
  *             of the pulled station; tap TAKT to change TaktTime, tap a station to pull its cord
  *             (Sim_AndonPull)
@@ -370,7 +370,7 @@ function PaintShop({ n, t, live }) {
       <rect x={x0 + 10} y={y0 + 22} width={w - 20} height={5} fill="url(#rl-steel)" />
       {Array.from({ length: 16 }, (_, i) => <rect key={i} x={x0 + 20 + i * 62} y={y0 + 10} width={3} height={12} fill="#55595e" />)}
       {st.map(([label, sx, sw, kind]) => <PaintStation key={kind} label={label} x={x0 + sx} y={y0 + 30} w={sw} kind={kind} n={n} t={t} run={run} bcColor={bcColor} />)}
-      {/* carriers with bodies moving on the rail; colour changes after the base coat booth */}
+      {/* carriers with bodies moving on the rail; color changes after the base coat booth */}
       <clipPath id="ap-paint-clip"><rect x={x0 + 10} y={y0 + 22} width={w - 20} height={112} /></clipPath>
       <g clipPath="url(#ap-paint-clip)" pointerEvents="none">
         <g className={'v-slide' + (run ? '' : ' v-paused')} style={{ '--v-dur': dur, '--v-step': `${pitch}px` }}>
@@ -485,7 +485,7 @@ function GaLine({ hmi, n, t, has, live }) {
   const latest = String(t('ANDON_Latest_Station') || '');
   const latestNo = +(latest.match(/(\d+)$/) || [])[1] || 0;
   const andonOn = n('ANDON_ActiveCount') > 0 && !/CLEAR/i.test(t('ANDON_Latest_State') || '');
-  const colour = paintHex(t('GA_LINE_Station1_Color'));
+  const color = paintHex(t('GA_LINE_Station1_Color'));
   const canPull = has('Sim_AndonPull');
   const rows = [y0 + 58, y0 + 150];
   return (
@@ -505,7 +505,7 @@ function GaLine({ hmi, n, t, has, live }) {
                 return (
                   <g key={i}>
                     <rect x={bx + 2} y={ry + 27} width={pitch - 6} height={12} rx={1} fill="url(#rl-steel)" filter="url(#rl-brushed)" />
-                    <Car x={bx + 6} y={ry - 2} w={78} stage={r === 1 ? 'trim' : 'paint'} color={lead ? colour : paintHex(['white', 'silver', 'black', 'blue', 'red', 'grey', 'white'][(i + r * 3) % 7])} />
+                    <Car x={bx + 6} y={ry - 2} w={78} stage={r === 1 ? 'trim' : 'paint'} color={lead ? color : paintHex(['white', 'silver', 'black', 'blue', 'red', 'grey', 'white'][(i + r * 3) % 7])} />
                   </g>
                 );
               })}
@@ -538,7 +538,7 @@ function GaLine({ hmi, n, t, has, live }) {
         <text x={x0 + 258} y={y0 + 22} fontSize={7} fill="#e8eaed" fontFamily={MONO}>TAKT {fix(rem, 0)}/{fix(takt, 0)} s</text>
         {has('GA_LINE_TaktTime') && <SetChip x={x0 + 336} y={y0 + 12} w={70} label="TAKT" tag="GA_LINE_TaktTime" value={takt} unit=" s" hmi={hmi} />}
         <text x={x0 + 414} y={y0 + 21} fontSize={6.5} fill="#cfd5da" fontFamily={MONO}>ST1 {t('GA_LINE_Station1_Model') || ''} {t('GA_LINE_Station1_Trim') || ''} · {t('GA_LINE_Station1_Color') || ''}</text>
-        <rect x={x0 + 404} y={y0 + 15} width={6} height={6} rx={1} fill={colour} stroke="#000" strokeWidth={0.5} />
+        <rect x={x0 + 404} y={y0 + 15} width={6} height={6} rx={1} fill={color} stroke="#000" strokeWidth={0.5} />
       </g>
       <g fontFamily={MONO} fontSize={6.5}>
         <text x={x0 + 12} y={y0 + h - 8} fill="#cfd5da">VIN {t('GA_LINE_Station1_VIN') || '—'} → last off {t('GA_LINE_LastOff_VIN') || '—'}</text>

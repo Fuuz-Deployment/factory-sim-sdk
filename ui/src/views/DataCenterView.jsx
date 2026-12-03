@@ -27,7 +27,7 @@ const FONT = 'Roboto, sans-serif', MONO = '"Roboto Mono", ui-monospace, monospac
 const RACKS = ['R01', 'R02', 'R03', 'R04'];
 const TRAYS = 18;
 
-/* temperature → heat-map colour */
+/* temperature → heat-map color */
 const HEAT = [[25, [59, 130, 246]], [50, [34, 197, 94]], [70, [234, 200, 8]], [82, [249, 115, 22]], [90, [220, 38, 38]]];
 function heat(t) {
   if (!Number.isFinite(t)) { return '#333'; }

@@ -424,13 +424,13 @@ function Dispatch({ s, hmi, jobs, sel, x, y, w }) {
       <text x={kx + 39} y={y + 18.5} fontSize={7.5} fill={enabled ? '#fff' : '#7a8a96'} textAnchor="middle" fontWeight={700} fontFamily={SANS}>{label}</text>
     </Btn>
   );
-  const newRequest = () => {
+  const newRequest = async () => {
     const wc = job?.wc || 'WC-FILL01';
     const tmpl = JSON.stringify({ command: 'Store', jobOrder: { jobOrderID: `WO-UI-${String(Date.now()).slice(-5)}`, item: job?.item || 'JAR-TOM-500G', quantity: 100, workCenter: wc, priority: 5 } });
-    const v = window.prompt('MES dispatch request (JSON written to Dispatch_Request)', tmpl);
-    if (v && v.trim()) { hmi.write('Dispatch_Request', v.trim(), 'Dispatch request'); }
+    const v = await hmi.ask({ title: 'MES dispatch request', label: 'JSON written to Dispatch_Request', value: JSON.stringify(JSON.parse(tmpl), null, 2), submitLabel: 'Send', multiline: true });
+    if (v && v.trim()) { let one; try { one = JSON.stringify(JSON.parse(v)); } catch { one = v.trim(); } hmi.write('Dispatch_Request', one, 'Dispatch request'); }
   };
-  const cancel = () => { if (window.confirm(`Cancel job order ${sel}?`)) { hmi.write('Dispatch_CancelJobOrderID', sel, `Cancel ${sel}`); } };
+  const cancel = async () => { if (await hmi.confirm({ title: `Cancel job order ${sel}?`, danger: true, confirmLabel: 'Cancel order', cancelLabel: 'Keep' })) { hmi.write('Dispatch_CancelJobOrderID', sel, `Cancel ${sel}`); } };
   return (
     <g fontFamily={SANS}>
       <rect x={x} y={y} width={w} height={64} rx={3} fill="#10151a" stroke="#25303a" />

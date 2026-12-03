@@ -7,7 +7,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import { api } from '../lib/live.js';
 import { DenseTable } from '../kit/tables/DenseTable';
-import { Btn, Card, EmptyState, Errors, PageHead, Pill, Severity, TextIn, fmtTime, fmtValue, useAction } from '../components.jsx';
+import { Btn, Card, EmptyState, Errors, FormGrid, PageHead, Pill, SelectIn, Severity, TextIn, fmtTime, fmtValue, useAction } from '../components.jsx';
 
 /* height for a DenseTable showing up to `max` rows (header + rows + footer) */
 const tableH = (n, max = 10) => 32 + Math.max(2, Math.min(n, max)) * 32 + 44;
@@ -77,6 +77,8 @@ export default function Alarms({ state, refresh, notify, onError }) {
         {editing && <CatalogEditor catalog={state.alarms.catalog} onSaved={async () => { await refresh(); setEditing(false); notify('Catalog saved'); }} />}
       </Card>
 
+      <AckTagsCard state={state} refresh={refresh} notify={notify} />
+
       <Card title="History" hint="Newest first, last 500 events." pad={false}>
         {hist.length ? (
           <DenseTable label="Alarm history" rows={hist} rowKey={(h, i) => String(i)} stateKey={false} pageSize={0}
@@ -107,11 +109,11 @@ function CatalogEditor({ catalog, onSaved }) {
           <TableBody>
             {list.map((c, i) => (
               <TableRow key={i}>
-                <TableCell sx={{ minWidth: 160 }}><TextIn mono value={c.id} onChange={e => up(i, { id: e.target.value })} /></TableCell>
-                <TableCell sx={{ minWidth: 100 }}><TextIn mono value={c.code ?? ''} onChange={e => up(i, { code: e.target.value })} /></TableCell>
-                <TableCell sx={{ minWidth: 240 }}><TextIn value={c.text ?? ''} onChange={e => up(i, { text: e.target.value })} /></TableCell>
-                <TableCell><TextIn width={110} type="number" inputProps={{ min: 1, max: 1000 }} value={c.severity ?? 500} onChange={e => up(i, { severity: +e.target.value })} /></TableCell>
-                <TableCell sx={{ minWidth: 120 }}><TextIn value={c.category ?? ''} onChange={e => up(i, { category: e.target.value })} /></TableCell>
+                <TableCell sx={{ minWidth: 160 }}><TextIn ariaLabel={`Alarm ${i + 1} id`} mono value={c.id} onChange={e => up(i, { id: e.target.value })} /></TableCell>
+                <TableCell sx={{ minWidth: 100 }}><TextIn ariaLabel={`Alarm ${i + 1} code`} mono value={c.code ?? ''} onChange={e => up(i, { code: e.target.value })} /></TableCell>
+                <TableCell sx={{ minWidth: 240 }}><TextIn ariaLabel={`Alarm ${i + 1} text`} value={c.text ?? ''} onChange={e => up(i, { text: e.target.value })} /></TableCell>
+                <TableCell><TextIn ariaLabel={`Alarm ${i + 1} severity`} width={110} type="number" inputProps={{ min: 1, max: 1000 }} value={c.severity ?? 500} onChange={e => up(i, { severity: +e.target.value })} /></TableCell>
+                <TableCell sx={{ minWidth: 120 }}><TextIn ariaLabel={`Alarm ${i + 1} category`} value={c.category ?? ''} onChange={e => up(i, { category: e.target.value })} /></TableCell>
                 <TableCell align="right"><Btn small kind="text" onClick={() => setList(list.filter((_, j) => j !== i))}>Remove</Btn></TableCell>
               </TableRow>
             ))}
@@ -127,3 +129,33 @@ function CatalogEditor({ catalog, onSaved }) {
   );
 }
 
+
+const NUMERIC = new Set(['int8', 'int16', 'int32', 'int64', 'uint8', 'uint16', 'uint32', 'uint64', 'float32', 'float64']);
+
+/* The tags a client (Fuuz, through the gateway) writes to acknowledge alarms over this device's own protocol. */
+function AckTagsCard({ state, refresh, notify }) {
+  const cur = state.alarms.ackTags || {};
+  const [d, setD] = useState(cur);
+  const [err, setErr] = useState(null);
+  useEffect(() => { setD(state.alarms.ackTags || {}); }, [state.alarms.ackTags?.tag, state.alarms.ackTags?.allTag]);
+  const writable = state.tags.filter(t => !t.arrayLength && t.writable);
+  const opts = list => list.map(t => ({ value: t.id, label: t.name && t.name !== t.id ? `${t.id} · ${t.name}` : t.id }));
+  const dirty = (d.tag || '') !== (cur.tag || '') || (d.allTag || '') !== (cur.allTag || '');
+  const save = async () => {
+    setErr(null);
+    try { await api('PUT', '/api/alarms/ack-tags', { tag: d.tag || undefined, allTag: d.allTag || undefined }); await refresh(); notify('Acknowledgment tags saved'); } catch (e) { setErr(e); }
+  };
+  return (
+    <Card title="Acknowledge from a client" hint="A client acknowledges by writing an alarm id, code or key to the ack tag, or true to the ack-all tag. The simulator acknowledges the alarm and resets the tag.">
+      <FormGrid min={240}>
+        <SelectIn blank label="Ack tag (string or number)" hint="Write the alarm id, code or key" value={d.tag || ''} options={opts(writable.filter(t => t.dataType === 'string' || NUMERIC.has(t.dataType)))} onChange={e => setD(x => ({ ...x, tag: e.target.value }))} />
+        <SelectIn blank label="Ack-all tag (bool)" hint="Write true to acknowledge every alarm" value={d.allTag || ''} options={opts(writable.filter(t => t.dataType === 'bool'))} onChange={e => setD(x => ({ ...x, allTag: e.target.value }))} />
+      </FormGrid>
+      <Errors error={err} />
+      <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+        <Btn small kind="primary" disabled={!dirty} onClick={save}>Save</Btn>
+        {dirty && <Btn small kind="text" onClick={() => setD(cur)}>Undo</Btn>}
+      </Box>
+    </Card>
+  );
+}

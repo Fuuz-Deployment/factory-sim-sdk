@@ -122,13 +122,13 @@ function RandomFaults({ state, refresh, notify, onError }) {
                   const dur = typeof d.durationS === 'object' ? d.durationS : { min: d.durationS, max: d.durationS };
                   return (
                     <TableRow key={i}>
-                      <TableCell padding="checkbox"><Checkbox size="small" checked={d.enabled !== false} onChange={e => up(i, { enabled: e.target.checked })} inputProps={{ 'aria-label': 'Enabled' }} /></TableCell>
-                      <TableCell sx={{ minWidth: 160 }}><SelectIn value={d.target} onChange={e => up(i, { target: e.target.value })} options={targets} /></TableCell>
-                      <TableCell sx={{ minWidth: 180 }}><SelectIn value={types[d.type] ? d.type : ''} onChange={e => up(i, { type: e.target.value })} options={Object.entries(types).map(([k, v]) => ({ value: k, label: v.label }))} /></TableCell>
-                      <TableCell sx={{ minWidth: 180 }}><TextField size="small" fullWidth key={JSON.stringify(d.params || {})} defaultValue={JSON.stringify(d.params || {})} inputProps={{ style: MONO, 'aria-label': 'Params' }} onBlur={e => { try { up(i, { params: JSON.parse(e.target.value || '{}') }); } catch { /* keep */ } }} /></TableCell>
-                      <TableCell><TextIn width={100} type="number" inputProps={{ min: 1 }} value={d.mtbfS ?? ''} onChange={e => up(i, { mtbfS: +e.target.value })} /></TableCell>
-                      <TableCell><TextIn width={100} type="number" inputProps={{ min: 1 }} value={dur.min ?? ''} onChange={e => up(i, { durationS: { min: +e.target.value, max: Math.max(+e.target.value, +(dur.max || 0)) } })} /></TableCell>
-                      <TableCell><TextIn width={100} type="number" inputProps={{ min: 1 }} value={dur.max ?? ''} onChange={e => up(i, { durationS: { min: +(dur.min || 1), max: +e.target.value } })} /></TableCell>
+                      <TableCell padding="checkbox"><Checkbox size="small" checked={d.enabled !== false} onChange={e => up(i, { enabled: e.target.checked })} inputProps={{ 'aria-label': `Fault ${i + 1} enabled` }} /></TableCell>
+                      <TableCell sx={{ minWidth: 160 }}><SelectIn ariaLabel={`Fault ${i + 1} target`} value={d.target} onChange={e => up(i, { target: e.target.value })} options={targets} /></TableCell>
+                      <TableCell sx={{ minWidth: 180 }}><SelectIn ariaLabel={`Fault ${i + 1} type`} value={types[d.type] ? d.type : ''} onChange={e => up(i, { type: e.target.value })} options={Object.entries(types).map(([k, v]) => ({ value: k, label: v.label }))} /></TableCell>
+                      <TableCell sx={{ minWidth: 180 }}><TextField size="small" fullWidth key={JSON.stringify(d.params || {})} defaultValue={JSON.stringify(d.params || {})} inputProps={{ style: MONO, 'aria-label': `Fault ${i + 1} params` }} onBlur={e => { try { up(i, { params: JSON.parse(e.target.value || '{}') }); } catch { /* keep */ } }} /></TableCell>
+                      <TableCell><TextIn ariaLabel={`Fault ${i + 1} mean time between faults, s`} width={100} type="number" inputProps={{ min: 1 }} value={d.mtbfS ?? ''} onChange={e => up(i, { mtbfS: +e.target.value })} /></TableCell>
+                      <TableCell><TextIn ariaLabel={`Fault ${i + 1} shortest duration, s`} width={100} type="number" inputProps={{ min: 1 }} value={dur.min ?? ''} onChange={e => up(i, { durationS: { min: +e.target.value, max: Math.max(+e.target.value, +(dur.max || 0)) } })} /></TableCell>
+                      <TableCell><TextIn ariaLabel={`Fault ${i + 1} longest duration, s`} width={100} type="number" inputProps={{ min: 1 }} value={dur.max ?? ''} onChange={e => up(i, { durationS: { min: +(dur.min || 1), max: +e.target.value } })} /></TableCell>
                       <TableCell align="right"><Btn small kind="text" onClick={() => setList(list.filter((_, j) => j !== i))}>Remove</Btn></TableCell>
                     </TableRow>
                   );

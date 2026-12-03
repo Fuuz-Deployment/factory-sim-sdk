@@ -481,12 +481,12 @@ function Utilities({ s, x, y }) {
 
 /* ---------- packaging line ---------- */
 
-function Jug({ x, y, capped = true, labelled = false }) {
+function Jug({ x, y, capped = true, labeled = false }) {
   return (
     <g>
       <path d={`M${x - 6} ${y} v-16 q0 -4 3 -6 v-3 h6 v3 q3 2 3 6 v16 z`} fill="url(#fp-jug)" stroke="#8d8f88" strokeWidth={0.6} />
       <path d={`M${x + 3} ${y - 21} q5 2 4 9`} stroke="#c9cbc4" strokeWidth={1.4} fill="none" />
-      {labelled && <rect x={x - 6} y={y - 12} width={12} height={7} fill="#1f6fd1" opacity=".85" />}
+      {labeled && <rect x={x - 6} y={y - 12} width={12} height={7} fill="#1f6fd1" opacity=".85" />}
       {capped && <rect x={x - 3} y={y - 28} width={6} height={3} rx={0.8} fill="#e53935" />}
     </g>
   );
@@ -530,7 +530,7 @@ function Packaging({ s, hmi, cmd }) {
       <clipPath id="fp-conv"><rect x={152} y={y + 46} width={460} height={36} /></clipPath>
       <g clipPath="url(#fp-conv)">
         <g className={'v-slide' + (fillerRun && capRun ? '' : ' v-paused')} style={{ '--v-dur': slide, '--v-step': `${step}px` }}>
-          {Array.from({ length: 19 }, (_, i) => { const bx = 130 + i * step; return <Jug key={i} x={bx} y={y + 80} capped={bx > 220} labelled={bx > 250} />; })}
+          {Array.from({ length: 19 }, (_, i) => { const bx = 130 + i * step; return <Jug key={i} x={bx} y={y + 80} capped={bx > 220} labeled={bx > 250} />; })}
         </g>
       </g>
       {/* capper */}
