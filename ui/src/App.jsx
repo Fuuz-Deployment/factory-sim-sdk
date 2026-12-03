@@ -55,6 +55,14 @@ const SECTIONS = [['fuuz', 'Fuuz'], ['simulate', 'Simulate'], ['monitor', 'Monit
 /* Fuuz amber chrome, from the kit's tokens: the bar is the primary color with its ink. */
 const AMBER = 'var(--mes-primary)', INK = 'var(--mes-primary-ink)';
 
+/* The "all simulators" landing page (sims/portal): SIM_PORTAL_URL on the sim if set; otherwise the portal on this host,
+   which is :8099 when browsing locally and port 80 on the tailnet (http://fuuz-sims/). */
+function portalUrl(meta, loc = window.location) {
+  if (meta?.portalUrl) { return meta.portalUrl; }
+  const local = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(loc.hostname);
+  return `${loc.protocol}//${loc.hostname}${local ? ':8099' : ''}/`;
+}
+
 function stored(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, v); } catch { /* blocked */ } }
 
@@ -155,6 +163,11 @@ function Shell({ mode, flip }) {
             </Tooltip>
           </Box>
         )}
+        <Tooltip title="Open the landing page with every running simulator">
+          <Box component="a" href={portalUrl(state.meta)} aria-label="All simulators" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, color: INK, textDecoration: 'none', fontSize: 13, fontWeight: 500, px: 1, height: 32, borderRadius: 1, flex: 'none', '&:hover': { bgcolor: 'rgba(0,0,0,0.08)' }, '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: 1 } }}>
+            <Icon name="home" size={18} />{!narrow && 'All simulators'}
+          </Box>
+        </Tooltip>
         <Tooltip title={mode === 'dark' ? 'Light theme' : 'Dark theme'}>
           <IconButton size="small" onClick={flip} aria-label="Toggle theme" sx={{ color: INK, borderRadius: 1 }}><Icon name={mode === 'dark' ? 'sun' : 'moon'} size={18} /></IconButton>
         </Tooltip>
