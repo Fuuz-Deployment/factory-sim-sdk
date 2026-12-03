@@ -150,12 +150,24 @@ function Overview({ sum }) {
         <Box sx={{ mt: 1, fontSize: 12, color: 'text.secondary' }}>Changes need an x-csrf-token: send x-csrf-token: Fetch on a GET first. Data is in memory, seeded {sum.seededAt ? new Date(sum.seededAt).toLocaleString() : '—'}.</Box>
       </Box>
       <Box>
-        <H>OData activity</H>
-        <Table max={480} rows={sum.activity} empty="No OData requests yet." cols={[
-          { k: 'at', t: 'Time', f: r => new Date(r.at).toLocaleTimeString([], { hour12: false }) }, { k: 'user', t: 'User' }, { k: 'remote', t: 'From' },
-          { k: 'method', t: 'Method' }, { k: 'path', t: 'Request', f: r => <span title={`${r.service}${r.path}`} style={{ fontFamily: MONO, fontSize: 12 }}>{r.service ? <b>{r.service}</b> : null}{r.path}</span> },
-          { k: 'status', t: 'Status', num: true, f: r => <span style={{ color: statusColor(r.status), fontWeight: 600 }}>{r.status}</span> }, { k: 'ms', t: 'ms', num: true },
-          { k: 'error', t: 'Message', f: r => <span title={r.error || ''} style={{ color: statusColor(r.status) }}>{r.error || ''}</span> }
+        <H>Activity</H>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5, color: 'text.secondary', mb: 0.75 }}>
+          {sum.live?.activity
+            ? <><Pill size="sm" tone={sum.live.running ? 'ok' : 'idle'}>{sum.live.running ? 'Live activity on' : 'Live activity paused (system stopped)'}</Pill>
+              <span>plant users do one step every {sum.live.activityIntervalS} s · {sum.live.steps} steps so far · up to {sum.live.activityMaxOpenOrders} open orders, {sum.live.activityMaxOpenDeliveries} open deliveries</span></>
+            : <><Pill size="sm" tone="neutral">Live activity off</Pill><span>turn it on in Device &amp; Rates → Protocol settings</span></>}
+          <Box sx={{ flex: 1 }} />
+          <Btn onClick={async () => { await api('POST', '/api/s4/activity/step', {}); }}>Run a step now</Btn>
+        </Box>
+        <Table max={480} rows={sum.activity} empty="No activity yet." cols={[
+          { k: 'at', t: 'Time', f: r => new Date(r.at).toLocaleTimeString([], { hour12: false }) }, { k: 'user', t: 'User' },
+          { k: 'path', t: 'Request / work done', f: r => (r.kind === 'background'
+            ? <span title={r.path}>{r.path}</span>
+            : <span title={`${r.method} ${r.service}${r.path}`} style={{ fontFamily: MONO, fontSize: 12 }}>{r.method} {r.service ? <b>{r.service}</b> : null}{r.path}</span>) },
+          { k: 'status', t: 'Status', num: true, f: r => (r.kind === 'background' ? (r.status < 400 ? 'done' : <span style={{ color: statusColor(r.status), fontWeight: 600 }}>failed</span>) : <span style={{ color: statusColor(r.status), fontWeight: 600 }}>{r.status}</span>) },
+          { k: 'ms', t: 'ms', num: true, f: r => (r.kind === 'background' ? '' : r.ms) },
+          { k: 'remote', t: 'From', f: r => (r.kind === 'background' ? 'plant user' : r.remote) },
+          { k: 'error', t: 'Message', f: r => (r.kind === 'background' && r.status < 400 ? '' : <span title={r.error || ''} style={{ color: statusColor(r.status) }}>{r.error || ''}</span>) }
         ]} />
       </Box>
     </Box>
@@ -346,7 +358,7 @@ export default function SapS4View({ s }) {
   const [tab, setTab] = useState('overview');
   const [tick, setTick] = useState(0);
   const confirm = useConfirm();
-  const changes = sum?.stats?.changes || 0;
+  const changes = (sum?.stats?.changes || 0) + (sum?.stats?.background || 0);
   const reset = async () => { if (await confirm({ title: 'Put the S/4HANA data back to the seed?', body: 'Every order, confirmation, document, warehouse task and delivery change made since is lost.', danger: true, confirmLabel: 'Reset data' })) { await api('POST', '/api/s4/reset', {}); setTick(x => x + 1); reload(); reloadEwm(); } };
   return (
     <Box>
