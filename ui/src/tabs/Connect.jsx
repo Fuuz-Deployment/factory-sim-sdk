@@ -126,7 +126,13 @@ export default function Connect({ state }) {
         </Step>
 
         <Step n={5} title={`Give yourself the ${f.role} role`} status={steps.role} manual onToggle={v => tick('role', v)}>
-          In Fuuz, open <b>Users</b>, select yourself and add the role <Copy text={f.role} /> It grants the dashboard and its flows. Sign out and in again if the dashboard says you lack access.
+          Fuuz does not add you to the new role or switch you to it during an install, so:
+          <ol>
+            <li>Open the <b>Roles</b> page (search the menu for it).</li>
+            <li>Open the role <Copy text={f.role} /> and add yourself to it.</li>
+            <li>Refresh the browser.</li>
+            <li>Choose <b>{f.role}</b> from the role menu. Its menu has the dashboard{f.dashboardRoute ? '' : 's'} and the simulator screens.</li>
+          </ol>
         </Step>
 
         <Step n={6} title="See it live" status={steps.live}>

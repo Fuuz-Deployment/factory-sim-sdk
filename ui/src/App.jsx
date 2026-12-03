@@ -29,6 +29,7 @@ import Clients from './tabs/Clients.jsx';
 import Log from './tabs/Log.jsx';
 import Config from './tabs/Config.jsx';
 import Connect from './tabs/Connect.jsx';
+import Troubleshooting from './tabs/Troubleshooting.jsx';
 
 /*
  * The simulator in the Fuuz frame: amber app bar (Fuuz mark, page title, device status, gateway heartbeat),
@@ -47,7 +48,8 @@ const PAGES = [
   { id: 'scenarios', label: 'Scenarios', icon: 'play', C: Scenarios, section: 'simulate' },
   { id: 'clients', label: 'Clients', icon: 'users', C: Clients, section: 'monitor' },
   { id: 'log', label: 'Protocol Log', icon: 'list', C: Log, section: 'monitor' },
-  { id: 'config', label: 'Config', icon: 'settings', C: Config, section: 'admin' }
+  { id: 'config', label: 'Config', icon: 'settings', C: Config, section: 'admin' },
+  { id: 'help', label: 'Troubleshooting', icon: 'help', C: Troubleshooting, section: 'admin' }
 ];
 const SECTIONS = [['fuuz', 'Fuuz'], ['simulate', 'Simulate'], ['monitor', 'Monitor'], ['admin', 'Administration']];
 const AMBER = '#ffa000', AMBER_DARK = '#b27000', INK = 'rgba(0,0,0,0.87)';
