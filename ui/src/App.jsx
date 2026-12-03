@@ -3,7 +3,6 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import Box from '@mui/material/Box';
-import Badge from '@mui/material/Badge';
 import IconButton from '@mui/material/IconButton';
 import Drawer from '@mui/material/Drawer';
 import Tooltip from '@mui/material/Tooltip';
@@ -12,7 +11,6 @@ import { KitTheme } from './kit/theme/kitTheme';
 import { SideNav } from './kit/components/Navigation';
 import { ToastProvider, useToast } from './kit/components/Feedback';
 import { StatusDot } from './kit/components/Status';
-import { Avatar } from './kit/components/Status';
 import { Icon } from './kit/components/icons';
 import { useLive } from './lib/live.js';
 import { Banner, StatePill, fmtDuration } from './components.jsx';
@@ -31,8 +29,8 @@ import Config from './tabs/Config.jsx';
 import Connect from './tabs/Connect.jsx';
 
 /*
- * The simulator in the Fuuz frame: amber app bar (Fuuz mark, page title, device status, gateway heartbeat),
- * the darker breadcrumb strip with the menu toggle, the shared-ui SideNav as the only navigation, the page on
+ * The simulator in the Fuuz frame: amber app bar (Fuuz mark, page title, device status, gateway heartbeat,
+ * menu and theme toggles; no breadcrumbs, bell or avatar), the shared-ui SideNav as the only navigation, the page on
  * the kit's page surface, and the Fuuz status footer. Everything inside follows the kit (KitTheme: --mes-*
  * tokens, light and dark). Connect to Fuuz appears only when the sim was installed with a gateway (meta.fuuz).
  */
@@ -50,7 +48,7 @@ const PAGES = [
   { id: 'config', label: 'Config', icon: 'settings', C: Config, section: 'admin' }
 ];
 const SECTIONS = [['fuuz', 'Fuuz'], ['simulate', 'Simulate'], ['monitor', 'Monitor'], ['admin', 'Administration']];
-const AMBER = '#ffa000', AMBER_DARK = '#b27000', INK = 'rgba(0,0,0,0.87)';
+const AMBER = '#ffa000', INK = 'rgba(0,0,0,0.87)';
 
 function stored(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, v); } catch { /* blocked */ } }
@@ -103,7 +101,6 @@ function Shell({ mode, flip }) {
 
   const d = state.device;
   const app = state.meta?.app;
-  const activeAlarms = state.alarms.active.filter(a => a.active).length;
   const unacked = state.alarms.active.filter(a => !a.acked).length;
   const deviceFaults = state.faults.active.filter(f => f.target === 'device');
   const badge = id => { const n = id === 'alarms' ? unacked : id === 'faults' ? state.faults.active.length : 0; return n > 0 ? n : undefined; };
@@ -130,10 +127,11 @@ function Shell({ mode, flip }) {
   const barChip = { bgcolor: 'rgba(0,0,0,0.78)', color: '#fff', px: 1, height: 22, borderRadius: '11px', display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' };
 
   return (
-    <Box sx={{ height: '100vh', display: 'grid', overflow: 'hidden', gridTemplateRows: '48px 28px minmax(0, 1fr) 28px', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'auto minmax(0, 1fr)', gridTemplateAreas: narrow ? '"bar" "crumb" "main" "foot"' : '"bar bar" "crumb crumb" "menu main" "foot foot"' }}>
+    <Box sx={{ height: '100vh', display: 'grid', overflow: 'hidden', gridTemplateRows: '48px minmax(0, 1fr) 28px', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'auto minmax(0, 1fr)', gridTemplateAreas: narrow ? '"bar" "main" "foot"' : '"bar bar" "menu main" "foot foot"' }}>
 
       {/* app bar: Fuuz amber, as on build.mfgx.fuuz.app */}
       <Box component="header" sx={{ gridArea: 'bar', display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, bgcolor: AMBER, color: INK, minWidth: 0, zIndex: 3 }}>
+        <IconButton size="small" onClick={() => (narrow ? setDrawer(v => !v) : setMenu(!collapsed))} aria-label="Toggle menu" sx={{ color: INK, borderRadius: 1, p: 0.5, ml: -0.5 }}><Icon name="menu" size={20} /></IconButton>
         <Box sx={{ color: '#201D2E', display: 'grid', flex: 'none' }}><FuuzLogo height={32} /></Box>
         <Typography component="h1" noWrap sx={{ fontSize: narrow ? 22 : 30, fontWeight: 300, lineHeight: 1, minWidth: 0, color: INK }}>{page.label}</Typography>
         <Box sx={{ flex: 1 }} />
@@ -152,10 +150,8 @@ function Shell({ mode, flip }) {
             </Tooltip>
           </Box>
         )}
-        <Tooltip title={activeAlarms ? `${activeAlarms} active alarm${activeAlarms > 1 ? 's' : ''}` : 'No active alarms'}>
-          <IconButton onClick={() => go('alarms')} aria-label="Alarms" sx={{ color: INK }}>
-            <Badge color="error" badgeContent={activeAlarms}><Icon name="bell" size={20} /></Badge>
-          </IconButton>
+        <Tooltip title={mode === 'dark' ? 'Light theme' : 'Dark theme'}>
+          <IconButton size="small" onClick={flip} aria-label="Toggle theme" sx={{ color: INK, borderRadius: 1 }}><Icon name={mode === 'dark' ? 'sun' : 'moon'} size={18} /></IconButton>
         </Tooltip>
         {!narrow && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 'none' }}>
@@ -163,28 +159,12 @@ function Shell({ mode, flip }) {
               <Typography sx={{ fontSize: 13, fontWeight: 500, lineHeight: 1.2, color: INK }}>{app?.title || 'Equipment simulator'}</Typography>
               <Typography sx={{ fontSize: 11, color: 'rgba(0,0,0,0.66)', lineHeight: 1.2 }}>{app?.protocol}{app?.version ? ` · v${app.version}` : ''}</Typography>
             </Box>
-            <Avatar name={app?.protocol || 'Simulator'} size={32} />
           </Box>
         )}
       </Box>
 
-      {/* breadcrumb strip */}
-      <Box sx={{ gridArea: 'crumb', display: 'flex', alignItems: 'center', gap: 0.5, pl: 0.5, pr: 0.75, bgcolor: AMBER_DARK, color: '#fff', zIndex: 2, whiteSpace: 'nowrap', overflow: 'hidden', boxShadow: '0 2px 1px -1px rgba(0,0,0,.2)' }}>
-        <IconButton size="small" onClick={() => (narrow ? setDrawer(v => !v) : setMenu(!collapsed))} aria-label="Toggle menu" sx={{ color: 'inherit', borderRadius: 1, p: 0.25 }}><Icon name="menu" size={18} /></IconButton>
-        <Icon name="home" size={14} />
-        <Typography sx={{ fontSize: 12, px: 0.5 }}>Simulator</Typography>
-        <Typography sx={{ fontSize: 12, opacity: 0.8 }}>/</Typography>
-        <Typography sx={{ fontSize: 12, px: 0.5 }}>{SECTIONS.find(s => s[0] === page.section)?.[1]}</Typography>
-        <Typography sx={{ fontSize: 12, opacity: 0.8 }}>/</Typography>
-        <Typography sx={{ fontSize: 12, px: 0.5 }} aria-current="page">{page.label}</Typography>
-        <Box sx={{ flex: 1 }} />
-        <Tooltip title={mode === 'dark' ? 'Light theme' : 'Dark theme'}>
-          <IconButton size="small" onClick={flip} aria-label="Toggle theme" sx={{ color: 'inherit', borderRadius: 1, p: 0.25 }}><Icon name={mode === 'dark' ? 'sun' : 'moon'} size={16} /></IconButton>
-        </Tooltip>
-      </Box>
-
       {narrow
-        ? <Drawer open={drawer} onClose={() => setDrawer(false)} PaperProps={{ sx: { top: 76, height: 'calc(100% - 104px)' } }}>{nav}</Drawer>
+        ? <Drawer open={drawer} onClose={() => setDrawer(false)} PaperProps={{ sx: { top: 48, height: 'calc(100% - 76px)' } }}>{nav}</Drawer>
         : <Box sx={{ gridArea: 'menu', minHeight: 0, display: 'flex' }}>{nav}</Box>}
 
       <Box component="main" sx={{ gridArea: 'main', overflow: 'auto', px: narrow ? 1.5 : 3, pb: 3, pt: 0.5, bgcolor: 'var(--mes-bg-page)' }}>
