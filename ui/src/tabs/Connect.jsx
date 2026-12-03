@@ -32,10 +32,10 @@ function Step({ n, title, status, children, onToggle, manual }) {
   const done = status === 'done';
   const st = STATUS[status];
   return (
-    <SurfaceCard sx={{ borderLeft: '4px solid', borderLeftColor: done ? 'var(--mes-status-ok-fg, #2e7d32)' : status === 'bad' ? 'var(--mes-status-error-fg, #c62828)' : 'var(--mes-divider)' }}>
+    <SurfaceCard sx={{ borderLeft: '4px solid', borderLeftColor: done ? 'var(--mes-status-ok-fg)' : status === 'bad' ? 'var(--mes-status-error-fg)' : 'var(--mes-divider)' }}>
       <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
         <Box aria-hidden sx={{ flex: 'none', width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 600, fontSize: 13,
-          bgcolor: done ? 'var(--mes-status-ok-bg, #2e7d32)' : 'var(--mes-bg-hover)', color: done ? 'var(--mes-status-ok-ink, #fff)' : 'text.secondary' }}>{done ? '✓' : n}</Box>
+          bgcolor: done ? 'var(--mes-status-ok-bg)' : 'var(--mes-bg-hover)', color: done ? 'var(--mes-status-ok-ink)' : 'text.secondary' }}>{done ? '✓' : n}</Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5, flexWrap: 'wrap' }}>
             <Typography variant="subtitle1" component="h3">{title}</Typography>

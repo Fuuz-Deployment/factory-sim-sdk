@@ -36,6 +36,7 @@ export { DATA_TYPES, coerce, coerceScalar, jsonValue, isNumericType } from './ty
 export { GENERATOR_TYPES, makeGenerator } from './generators.mjs';
 export { TAG_FAULTS, DEVICE_FAULTS } from './faults.mjs';
 export { StateModel } from './model.mjs';
+export { normalizePosting, validatePostings, postingTags } from './postings.mjs';
 export { normalizeConfig, validateConfig, tagsToCsv, csvToTags, TAG_ID } from './config.mjs';
 export { Rng, Pink } from './rng.mjs';
 

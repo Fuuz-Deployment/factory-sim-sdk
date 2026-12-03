@@ -10,6 +10,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import { api } from '../lib/live.js';
+import { useConfirm, Btn as KitBtn, Pill } from '../components.jsx';
+import { DenseTable } from '../kit/tables/DenseTable';
 import { ViewStyles, LedRow, Rj45, Display, Screw, Vents, fix } from './parts.jsx';
 import { led } from './signals.js';
 
@@ -17,7 +19,6 @@ const MONO = '"Roboto Mono", ui-monospace, monospace';
 const strip = v => String(v ?? '').replace(/^0+(?=\d)/, '');
 const qty = v => { const n = +v; return Number.isFinite(n) ? n.toLocaleString(undefined, { maximumFractionDigits: 3 }) : v; };
 const dt = d => (d && d !== '00000000' ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}` : '');
-const STATUS_TONE = { CRTD: '#6b7280', REL: '#2563eb', PCNF: '#d97706', CNF: '#16a34a', PDLV: '#d97706', DLV: '#16a34a', TECO: '#7c3aed', DLFL: '#dc2626', GMPS: '#0891b2' };
 
 function usePoll(path, ms = 3000, deps = []) {
   const [data, setData] = useState(null);
@@ -27,26 +28,22 @@ function usePoll(path, ms = 3000, deps = []) {
   return [data, load, err];
 }
 
-const th = { textAlign: 'left', fontWeight: 600, fontSize: 12, color: 'var(--mes-text-secondary, #555)', padding: '6px 8px', borderBottom: '1px solid var(--mes-border, #ddd)', whiteSpace: 'nowrap', position: 'sticky', top: 0, background: 'var(--mes-bg-surface, #fff)' };
-const td = { fontSize: 12.5, padding: '5px 8px', borderBottom: '1px solid var(--mes-border-subtle, #eee)', whiteSpace: 'nowrap' };
-function Table({ cols, rows, onRow, selected, empty = 'Nothing here.', max = 420 }) {
+/* tables, status chips and buttons come from the shared-ui kit (DenseTable, Pill, Btn) */
+const rowsH = (n, maxPx) => Math.min(maxPx, 32 + Math.max(2, n) * 32 + 44);
+function Table({ cols, rows, onRow, selected, empty = 'Nothing here.', max = 420, label = 'SAP ECC table' }) {
   if (!rows?.length) { return <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>{empty}</Box>; }
+  const keyed = rows.map((r, i) => ({ r, i }));
+  const sel = selected ? new Set(keyed.filter(x => selected(x.r)).map(x => String(x.i))) : undefined;
   return (
-    <Box sx={{ overflow: 'auto', maxHeight: max }}>
-      <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-        <thead><tr>{cols.map(c => <th key={c.k} style={{ ...th, textAlign: c.num ? 'right' : 'left' }}>{c.t}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => (
-          <tr key={i} onClick={onRow ? () => onRow(r) : undefined} style={{ cursor: onRow ? 'pointer' : 'default', background: selected && selected(r) ? 'var(--mes-bg-selected, rgba(37,99,235,.08))' : undefined }}>
-            {cols.map(c => <td key={c.k} style={{ ...td, textAlign: c.num ? 'right' : 'left', fontFamily: c.mono ? MONO : undefined }}>{c.f ? c.f(r) : r[c.k]}</td>)}
-          </tr>
-        ))}</tbody>
-      </table>
-    </Box>
+    <DenseTable label={label} rows={keyed} rowKey={x => String(x.i)} stateKey={false} pageSize={0}
+      selectedKeys={sel} onRowClick={onRow ? x => onRow(x.r) : undefined} sx={{ height: rowsH(rows.length, max) }}
+      columns={cols.map(c => ({ id: c.k, header: c.t, numeric: !!c.num, mono: !!c.mono, sortable: false, value: x => x.r[c.k], render: c.f ? x => c.f(x.r) : undefined }))} />
   );
 }
-const Status = ({ list }) => <span>{(list || []).map(s => <span key={s} style={{ display: 'inline-block', fontFamily: MONO, fontSize: 11, padding: '0 4px', marginRight: 3, borderRadius: 3, color: '#fff', background: STATUS_TONE[s] || '#94a3b8' }}>{s}</span>)}</span>;
+const STATUS_PILL = { CRTD: 'neutral', REL: 'info', PCNF: 'warning', CNF: 'ok', PDLV: 'warning', DLV: 'ok', TECO: 'setup', DLFL: 'error', GMPS: 'idle' };
+const Status = ({ list }) => <Box component="span" sx={{ display: 'inline-flex', gap: 0.5 }}>{(list || []).map(s => <Pill key={s} size="sm" tone={STATUS_PILL[s] || 'neutral'}>{s}</Pill>)}</Box>;
 const statusList = line => String(line || '').split(/\s+/).filter(Boolean);
-const Btn = ({ children, onClick, kind, disabled }) => <button type="button" disabled={disabled} onClick={onClick} style={{ font: '500 12.5px Roboto, sans-serif', padding: '5px 10px', borderRadius: 4, border: '1px solid var(--mes-border, #ccc)', cursor: disabled ? 'default' : 'pointer', background: kind === 'primary' ? 'var(--mes-primary, #2563eb)' : 'var(--mes-bg-surface, #fff)', color: kind === 'primary' ? '#fff' : 'inherit', marginRight: 6 }}>{children}</button>;
+const Btn = ({ children, onClick, kind, disabled }) => <KitBtn small kind={kind === 'primary' ? 'primary' : undefined} disabled={disabled} onClick={onClick} sx={{ mr: 0.75 }}>{children}</KitBtn>;
 const H = ({ children }) => <Box sx={{ fontWeight: 600, fontSize: 13, mt: 1.5, mb: 0.5 }}>{children}</Box>;
 
 /* ── the server drawing ──────────────────────────────────────────────────────────────────── */
@@ -131,7 +128,7 @@ function Overview({ sum, reload }) {
         <H>Activity</H>
         <Table max={460} rows={sum.activity} empty="No RFC activity yet." cols={[
           { k: 'at', t: 'Time', f: r => new Date(r.at).toLocaleTimeString([], { hour12: false }) }, { k: 'user', t: 'User' },
-          { k: 'kind', t: 'Event', f: r => <span style={{ color: r.kind === 'call' && !r.ok ? '#dc2626' : /failed|lost|TERMINATED/.test(act(r)) ? '#d97706' : undefined, whiteSpace: 'normal' }}>{act(r)}</span> }
+          { k: 'kind', t: 'Event', f: r => <span style={{ color: r.kind === 'call' && !r.ok ? 'var(--mes-status-error-fg)' : /failed|lost|TERMINATED/.test(act(r)) ? 'var(--mes-status-warning-fg)' : undefined, whiteSpace: 'normal' }}>{act(r)}</span> }
         ]} />
       </Box>
     </Box>
@@ -159,7 +156,7 @@ function Orders({ tick }) {
             <Box>{detail.header.MATERIAL_TEXT} · {qty(detail.header.TARGET_QUANTITY)} {detail.header.UNIT}</Box>
             <Status list={detail.status} />
             <Box sx={{ flex: 1 }} />
-            {detail.lock ? <><Box sx={{ fontSize: 12, color: '#d97706' }}>locked by {detail.lock.user}{detail.lock.conn ? ` (RFC conn ${detail.lock.conn})` : ' (SAP GUI)'}</Box>{!detail.lock.conn && <Btn onClick={unlock}>Release lock</Btn>}</>
+            {detail.lock ? <><Box sx={{ fontSize: 12, color: 'var(--mes-status-warning-fg)' }}>locked by {detail.lock.user}{detail.lock.conn ? ` (RFC conn ${detail.lock.conn})` : ' (SAP GUI)'}</Box>{!detail.lock.conn && <Btn onClick={unlock}>Release lock</Btn>}</>
               : <Btn onClick={lock}>Open in CO02 as PLANNER01 (lock)</Btn>}
           </Box>
           <H>Operations</H>
@@ -256,7 +253,7 @@ function Tables() {
         <input value={where} onChange={e => setWhere(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { run(); } }} placeholder="WHERE, e.g. WERKS = '1000' AND LABST > 100" style={{ font: `12.5px ${MONO}`, padding: 5, minWidth: 380, flex: 1 }} />
         <Btn kind="primary" onClick={run}>Read</Btn>
       </Box>
-      {err && <Box sx={{ color: '#dc2626', fontSize: 13 }}>{err}</Box>}
+      {err && <Box sx={{ color: 'var(--mes-status-error-fg)', fontSize: 13 }}>{err}</Box>}
       {res && <Box sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>{res.total} rows{res.total > res.rows.length ? `, first ${res.rows.length} shown` : ''} (same rows RFC_READ_TABLE returns)</Box>}
       {res && def && <Table rows={res.rows} max={480} cols={def.fields.map(f => ({ k: f.name, t: f.name, num: f.type === 'P' || f.type === 'I', mono: f.type !== 'P' }))} />}
     </Box>
@@ -305,7 +302,7 @@ function Console({ onDone }) {
         </Box>
         <Box sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>{def?.text} · runs as the first full RFC user on its own connection{def?.write && !commit ? ', so nothing is kept' : ''}.</Box>
         <textarea value={text} onChange={e => setText(e.target.value)} spellCheck={false} style={{ width: '100%', minHeight: 260, font: `12.5px ${MONO}`, padding: 8, boxSizing: 'border-box' }} />
-        {def && <Box sx={{ fontSize: 12, mt: 1 }}>{def.parameters.map(p => <Box key={p.name} sx={{ fontFamily: MONO }}>{p.direction.replace('RFC_', '').padEnd(9)} {p.name} <span style={{ color: '#64748b' }}>{p.type}{p.optional ? ' (optional)' : ''}</span></Box>)}</Box>}
+        {def && <Box sx={{ fontSize: 12, mt: 1 }}>{def.parameters.map(p => <Box key={p.name} sx={{ fontFamily: MONO }}>{p.direction.replace('RFC_', '').padEnd(9)} {p.name} <span style={{ color: 'var(--mes-text-secondary)' }}>{p.type}{p.optional ? ' (optional)' : ''}</span></Box>)}</Box>}
       </Box>
       <Box component="pre" sx={{ m: 0, p: 1, fontFamily: MONO, fontSize: 12, bgcolor: 'var(--mes-bg-subtle, #f6f7f9)', borderRadius: 1, overflow: 'auto', maxHeight: 560 }}>{out ? JSON.stringify(out, null, 2) : 'The node-rfc style result appears here.'}</Box>
     </Box>
@@ -318,7 +315,8 @@ export default function SapEccView({ s }) {
   const [sum, reload] = usePoll('/api/ecc/summary', 2000);
   const [tab, setTab] = useState('overview');
   const [tick, setTick] = useState(0);
-  const reset = async () => { if (window.confirm('Wipe the ECC database and reseed plant 1000? Every order, document and stock change made since is lost.')) { await api('POST', '/api/ecc/reset', {}); setTick(x => x + 1); reload(); } };
+  const confirm = useConfirm();
+  const reset = async () => { if (await confirm({ title: 'Wipe the ECC database and reseed plant 1000?', body: 'Every order, document and stock change made since is lost.', danger: true, confirmLabel: 'Wipe and reseed' })) { await api('POST', '/api/ecc/reset', {}); setTick(x => x + 1); reload(); } };
   return (
     <Box>
       <Server s={s} sum={sum} />

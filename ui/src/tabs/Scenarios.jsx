@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
-import { Btn, Card, CardGrid, EmptyState, Errors, JsonArea, Modal, PageHead, Banner, Pill, ProgressBar, fmtDuration, useAction } from '../components.jsx';
+import { Btn, Card, CardGrid, EmptyState, Errors, JsonArea, Modal, PageHead, Banner, Pill, ProgressBar, fmtDuration, useAction, useConfirm } from '../components.jsx';
 
 const EXAMPLE = {
   id: 'new-scenario', name: 'New scenario', description: '',
@@ -16,12 +16,13 @@ const EXAMPLE = {
 /* Run, stop and edit scripted sequences of faults, alarms, writes and state changes. */
 export default function Scenarios({ state, refresh, notify, onError }) {
   const [busy, run] = useAction(onError);
+  const confirm = useConfirm();
   const [edit, setEdit] = useState(null);   /* { index, text } */
   const running = new Map(state.scenarios.running.map(r => [r.id, r]));
 
   const start = id => run(async () => { await api('POST', `/api/scenarios/${id}/run`, {}); notify('Started ' + id); });
   const stop = id => run(async () => { await api('POST', `/api/scenarios/${id}/stop`, {}); notify('Stopped ' + id + ' (its faults are cleared)'); });
-  const remove = i => run(async () => { if (!confirm('Delete this scenario?')) { return; } await api('PUT', '/api/scenarios', state.scenarios.defined.filter((_, j) => j !== i)); await refresh(); });
+  const remove = i => run(async () => { if (!await confirm({ title: `Delete scenario ${state.scenarios.defined[i]?.name || ''}?`.replace(' ?', '?'), danger: true, confirmLabel: 'Delete' })) { return; } await api('PUT', '/api/scenarios', state.scenarios.defined.filter((_, j) => j !== i)); await refresh(); });
 
   return (
     <Box>

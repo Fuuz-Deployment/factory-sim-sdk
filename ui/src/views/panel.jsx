@@ -8,9 +8,11 @@
  *   RESET                 also acknowledges alarms (Cmd_AlarmAck when the program has it)
  *   E-stop                press raises the catalog ESTOP alarm, a second press (pull out) clears it
  *   setpoint lines        tap to enter a new value, written to that tag
+ * Prompts and confirmations use the shared-ui dialogs (hmi.ask / hmi.confirm), never window.prompt.
  */
 import React from 'react';
 import { api } from '../lib/live.js';
+import { usePrompt, useConfirm } from '../components.jsx';
 import { Led, fix } from './parts.jsx';
 import { led } from './signals.js';
 
@@ -22,7 +24,9 @@ export function useHmi(state, notify, onError) {
   const go = fn => fn().catch(e => onError?.(e));
   const write = (id, value) => api('POST', `/api/tags/${encodeURIComponent(id)}/write`, { value });
   const hasAlarm = id => (state.alarms.catalog || []).some(a => a.id === id);
+  const ask = usePrompt(), confirm = useConfirm();
   return {
+    ask, confirm,
     command: kind => go(async () => {
       const t = find(kind);
       if (t) { await write(t.id, true); }
@@ -67,7 +71,7 @@ export function useHmi(state, notify, onError) {
       const t = tags.find(x => x.id === tagId);
       if (!t) { return; }
       const range = t.range ? ` (${t.range.min ?? ''}–${t.range.max ?? ''}${t.unit ? ' ' + t.unit : ''})` : '';
-      const v = window.prompt(`New value for ${t.name || t.id}${range}`, String(t.value ?? ''));
+      const v = await ask({ title: `Set ${t.name || t.id}`, label: `New value${range}`, value: String(t.value ?? ''), submitLabel: 'Write', mono: true });
       if (v === null || v.trim() === '') { return; }
       const n = Number(v);
       if (!Number.isFinite(n)) { notify?.('Not a number: ' + v, 'error'); return; }
@@ -91,7 +95,7 @@ export function Btn({ onPress, label, children }) {
 
 /*
  * lines: [{ label, value, unit, tag?, digits? }] — a line with `tag` is a setpoint and can be tapped.
- * title / tone colour the HMI header; alarmText is shown at the bottom.
+ * title / tone color the HMI header; alarmText is shown at the bottom.
  */
 export function OperatorPanel({ s, hmi, x, y, title, lines = [], alarmText, estopActive }) {
   const runningNow = s.running && /run/i.test(s.state);

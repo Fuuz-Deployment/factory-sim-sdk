@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -16,16 +16,16 @@ import { StatusDot, StatusBadge } from './kit/components/Status';
 import { SegmentedControl, TreeView } from './kit/components/Navigation';
 import { EmptyState, ProgressBar, InlineStatus } from './kit/components/Feedback';
 import { CopyButton, RelativeTime } from './kit/components/Data';
-import { ConfirmDialog, PendingButton } from './kit/components/Dialogs';
+import { ConfirmDialog, PendingButton, ConfirmProvider, FormDialog, useConfirm } from './kit/components/Dialogs';
 import { SplitPane } from './kit/components/Panels';
 import { Icon } from './kit/components/icons';
 
 /*
  * The simulator's building blocks: the shared-ui kit (./kit, vendored from D:\dev\shared-ui) plus thin
- * wrappers that keep the page code short. Colours come from the kit's --mes-* tokens, so light and dark
+ * wrappers that keep the page code short. Colors come from the kit's --mes-* tokens, so light and dark
  * both follow the KitTheme mode.
  */
-export { SurfaceCard, MetricGrid, KpiTile, StatCard, CalloutBanner, Pill, StatusDot, StatusBadge, SegmentedControl, TreeView, EmptyState, ProgressBar, InlineStatus, CopyButton, RelativeTime, ConfirmDialog, PendingButton, SplitPane, Icon };
+export { SurfaceCard, MetricGrid, KpiTile, StatCard, CalloutBanner, Pill, StatusDot, StatusBadge, SegmentedControl, TreeView, EmptyState, ProgressBar, InlineStatus, CopyButton, RelativeTime, ConfirmDialog, PendingButton, SplitPane, Icon, useConfirm };
 
 /* status words -> kit tones */
 const TONE = { run: 'ok', ok: 'ok', bound: 'ok', existing: 'ok', stop: 'error', bad: 'error', alarm: 'error', warn: 'warning', proposed: 'warning', mock: 'warning', info: 'info', mes: 'info', active: 'info', neutral: 'neutral', auto: 'neutral', unbound: 'neutral' };
@@ -78,17 +78,20 @@ export function Btn({ kind, small, children, ...rest }) {
 
 export const MONO = { fontFamily: 'var(--mes-font-mono, "Roboto Mono", ui-monospace, monospace)', fontSize: 12.5 };
 
-export function TextIn({ label, hint, value, onChange, type = 'text', mono, width, sx, inputProps, ...rest }) {
+/* ariaLabel names an input that has no visible label (table-cell editors); a bare placeholder is used otherwise */
+export function TextIn({ label, hint, value, onChange, type = 'text', mono, width, sx, inputProps, ariaLabel, ...rest }) {
+  const aria = label ? undefined : ariaLabel || rest.placeholder;
   return (
     <TextField size="small" fullWidth={!width} label={label} helperText={hint} type={type} value={value ?? ''} onChange={onChange}
-      InputLabelProps={{ shrink: true }} inputProps={{ ...(mono ? { style: MONO } : {}), ...inputProps }} sx={{ ...(width ? { width } : {}), ...sx }} {...rest} />
+      InputLabelProps={{ shrink: true }} inputProps={{ ...(mono ? { style: MONO } : {}), ...(aria ? { 'aria-label': aria } : {}), ...inputProps }} sx={{ ...(width ? { width } : {}), ...sx }} {...rest} />
   );
 }
 
 /* options: strings, or { value, label } */
-export function SelectIn({ label, hint, value, onChange, options = [], blank, width, sx, ...rest }) {
+export function SelectIn({ label, hint, value, onChange, options = [], blank, width, sx, ariaLabel, ...rest }) {
   return (
-    <TextField select size="small" fullWidth={!width} label={label} helperText={hint} value={value ?? ''} onChange={onChange} InputLabelProps={{ shrink: true }} sx={{ ...(width ? { width } : {}), ...sx }} {...rest}>
+    <TextField select size="small" fullWidth={!width} label={label} helperText={hint} value={value ?? ''} onChange={onChange} InputLabelProps={{ shrink: true }}
+      SelectProps={!label && ariaLabel ? { SelectDisplayProps: { 'aria-label': ariaLabel } } : undefined} sx={{ ...(width ? { width } : {}), ...sx }} {...rest}>
       {blank && <MenuItem value=""><em>—</em></MenuItem>}
       {options.map(o => { const v = o?.value ?? o; return <MenuItem key={String(v)} value={v}>{o?.label ?? o}</MenuItem>; })}
     </TextField>
@@ -129,13 +132,48 @@ export function Segmented({ value, options, onChange, label }) {
 }
 
 export function Modal({ title, children, onClose, foot, wide }) {
+  const id = useId();
   return (
-    <Dialog open onClose={onClose} maxWidth={wide ? 'lg' : 'sm'} fullWidth>
-      <DialogTitle>{title}</DialogTitle>
+    <Dialog open onClose={onClose} maxWidth={wide ? 'lg' : 'sm'} fullWidth aria-labelledby={id}>
+      <DialogTitle id={id}>{title}</DialogTitle>
       <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{children}</DialogContent>
       {foot && <DialogActions sx={{ px: 3, py: 1.5 }}>{foot}</DialogActions>}
     </Dialog>
   );
+}
+
+/*
+ * The kit's promise dialogs, plus a one-field prompt built on its FormDialog (the kit has confirm and alert,
+ * not prompt). Wrap the app once in <DialogsProvider>; then
+ *   const confirm = useConfirm();  if (await confirm({ title, body, danger: true })) …
+ *   const prompt = usePrompt();    const v = await prompt({ title, label, value });  // null when canceled
+ */
+const PromptCtx = createContext(null);
+export function DialogsProvider({ children }) {
+  const [req, setReq] = useState(null);
+  const [text, setText] = useState('');
+  const api = useMemo(() => o => new Promise(resolve => { setText(o.value ?? ''); setReq({ ...o, resolve }); }), []);
+  const close = v => { req?.resolve(v); setReq(null); };
+  return (
+    <ConfirmProvider>
+      <PromptCtx.Provider value={api}>
+        {children}
+        {req && (
+          <FormDialog open title={req.title} subtitle={req.subtitle} submitLabel={req.submitLabel || 'OK'} size={req.multiline ? 'md' : 'xs'}
+            onSubmit={() => { const v = text; req.resolve(v); setReq(null); }} onClose={() => close(null)}>
+            <TextField autoFocus fullWidth size="small" label={req.label} value={text} onChange={e => setText(e.target.value)}
+              helperText={req.hint} multiline={!!req.multiline} minRows={req.multiline ? 8 : undefined}
+              inputProps={{ spellCheck: false, style: req.mono || req.multiline ? MONO : undefined }} />
+          </FormDialog>
+        )}
+      </PromptCtx.Provider>
+    </ConfirmProvider>
+  );
+}
+export function usePrompt() {
+  const p = useContext(PromptCtx);
+  if (!p) { throw new Error('usePrompt must be used inside <DialogsProvider>'); }
+  return p;
 }
 
 export function Errors({ error }) {

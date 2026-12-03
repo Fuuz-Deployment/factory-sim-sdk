@@ -1,7 +1,7 @@
 /*
  * S7View.jsx — the s7-siemens simulator: the CPU on its rail in the control cabinet, drawn from the
  * preset's family (settings.family, else the module type name):
- *   1500  load power supply, CPU with its colour display (arrow keys page through it), DI / DQ / AI modules
+ *   1500  load power supply, CPU with its color display (arrow keys page through it), DI / DQ / AI modules
  *   1200  a compact CPU with on-board DI / DQ / AI LEDs and a signal module beside it
  *   300   PS 307-style supply, CPU with mode selector and SF / BF / DC5V / FRCE / RUN / STOP LEDs, SM modules
  * and the line it runs (mix tank, product pump, rotary filler, capper, labeller, checkweigher, case packer;
@@ -213,7 +213,7 @@ function Cpu1500({ s, x, y, h }) {
           <text x={x + 21 + i * 34} y={y + 21} fontSize={4.6} fill="#bdbdbd" textAnchor="middle" fontFamily={F}>{l}</text>
         </g>
       ))}
-      {/* colour display */}
+      {/* color display */}
       <rect x={x + 10} y={y + 28} width={w - 20} height={70} rx={3} fill="#0a0b0c" stroke="#000" />
       <rect x={x + 14} y={y + 32} width={w - 28} height={56} fill={s.powered ? '#0c1722' : '#050505'} />
       {s.powered && (
@@ -525,12 +525,12 @@ function Gauge({ cx, cy, r = 17, value, max, unit, label }) {
   );
 }
 
-function Bottle({ x, y, filled = true, capped = true, labelled = false }) {
+function Bottle({ x, y, filled = true, capped = true, labeled = false }) {
   return (
     <g>
       <path d={`M${x - 5} ${y} v-18 q0 -4 3 -6 v-5 h4 v5 q3 2 3 6 v18 z`} fill={filled ? 'url(#s7-bottle)' : '#c9dbe6'} opacity={filled ? 1 : 0.55} stroke="#2a0a05" strokeOpacity=".5" strokeWidth={0.6} />
-      {labelled && <rect x={x - 5} y={y - 14} width={10} height={7} fill="#f2efe6" />}
-      {labelled && <rect x={x - 5} y={y - 12} width={10} height={1.6} fill="#2e7d32" />}
+      {labeled && <rect x={x - 5} y={y - 14} width={10} height={7} fill="#f2efe6" />}
+      {labeled && <rect x={x - 5} y={y - 12} width={10} height={1.6} fill="#2e7d32" />}
       {capped && <rect x={x - 2.6} y={y - 31} width={5.2} height={3.4} rx={0.8} fill="url(#s7-cap)" />}
       <rect x={x - 3.6} y={y - 17} width={1.4} height={14} rx={0.7} fill="#fff" opacity=".35" />
     </g>
@@ -649,7 +649,7 @@ function LineMimic({ s }) {
       <clipPath id="s7-outfeed"><rect x={470} y={fy - 40} width={400} height={42} /></clipPath>
       <g clipPath="url(#s7-outfeed)">
         <g className={'v-slide' + (conv && m(7) && !jam ? '' : ' v-paused')} style={{ '--v-dur': slideDur, '--v-step': `${step}px` }}>
-          {Array.from({ length: 16 }, (_, i) => { const bx = 446 + i * step; return <Bottle key={i} x={bx} y={fy} capped={bx > 560} labelled={bx > 660} />; })}
+          {Array.from({ length: 16 }, (_, i) => { const bx = 446 + i * step; return <Bottle key={i} x={bx} y={fy} capped={bx > 560} labeled={bx > 660} />; })}
         </g>
       </g>
       {/* capper */}

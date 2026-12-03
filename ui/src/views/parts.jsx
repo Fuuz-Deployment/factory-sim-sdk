@@ -4,7 +4,7 @@
  *
  *   <ViewStyles/>          keyframes (blink, flicker, belt, spin, slide) once per SVG; honours reduced motion
  *   <Led mode color/>      'on' | 'off' | 'blink' | 'fast' | 'flicker', with a glow when lit
- *   <LedRow/>              a labelled column or row of LEDs
+ *   <LedRow/>              a labeled column or row of LEDs
  *   <StackLight/>          tower light (red / amber / green / blue) with an optional horn pulse
  *   <Rj45 link act/>       an Ethernet jack with its link / activity LEDs
  *   <Display text/>        a dot-matrix style text window (scrolls when longer than its width)
@@ -251,7 +251,7 @@ export function DinRail({ x, y, w }) {
   );
 }
 
-/* field wires from terminal points down (or up) into a duct: a darker sheath, the colour, a highlight */
+/* field wires from terminal points down (or up) into a duct: a darker sheath, the color, a highlight */
 export function Wires({ points, toY, colors = ['#1f4ea8', '#c62828', '#1b1b1b', '#e0e0e0', '#2e7d32', '#f9a825'], width = 2.2, sag = 0.5 }) {
   return (
     <g fill="none" strokeLinecap="round">

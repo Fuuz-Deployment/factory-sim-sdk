@@ -43,7 +43,7 @@ export default function Browser({ state, historyRef, notify, go }) {
   const toNodes = node => sortedChildren(node).filter(c => !match || match.has(c.id)).map(c => {
     if (c.tag) {
       const t = live(c.tag.id) || c.tag;
-      return { id: c.id, label: c.name, icon: 'tag', secondary: <Box component="span" sx={{ ...MONO, fontSize: 12, color: t.quality === 'good' ? 'text.primary' : 'var(--mes-status-warning-fg, #b26a00)' }}>{fmtValue(t.value, t)}{t.unit ? ' ' + t.unit : ''}</Box> };
+      return { id: c.id, label: c.name, icon: 'tag', secondary: <Box component="span" sx={{ ...MONO, fontSize: 12, color: t.quality === 'good' ? 'text.primary' : 'var(--mes-status-warning-fg)' }}>{fmtValue(t.value, t)}{t.unit ? ' ' + t.unit : ''}</Box> };
     }
     return { id: c.id, label: c.name, icon: 'folder', secondary: <Box component="span" sx={{ fontSize: 11, color: 'text.secondary' }}>{c.count}</Box>, children: toNodes(c) };
   });

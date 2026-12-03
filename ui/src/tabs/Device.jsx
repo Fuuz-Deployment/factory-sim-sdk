@@ -160,9 +160,9 @@ export default function Device({ state, refresh, notify, onError }) {
               {['Id', 'Name', 'Update ms', 'Tags', ''].map((h, i) => <Typography key={i} role="columnheader" variant="caption" color="text.secondary" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', textAlign: i === 3 ? 'right' : 'left' }}>{h}</Typography>)}
               {groups.map((g, i) => (
                 <React.Fragment key={i}>
-                  <TextIn mono aria-label="Group id" value={g.id} onChange={e => setGroup(i, { id: e.target.value })} />
-                  <TextIn aria-label="Group name" value={g.name || ''} onChange={e => setGroup(i, { name: e.target.value })} />
-                  <TextIn aria-label="Update ms" type="number" inputProps={{ min: 50, step: 50 }} value={g.updateMs} onChange={e => setGroup(i, { updateMs: e.target.value })} />
+                  <TextIn mono ariaLabel={`Group ${i + 1} id`} value={g.id} onChange={e => setGroup(i, { id: e.target.value })} />
+                  <TextIn ariaLabel={`Group ${i + 1} name`} value={g.name || ''} onChange={e => setGroup(i, { name: e.target.value })} />
+                  <TextIn ariaLabel={`Group ${i + 1} update ms`} type="number" inputProps={{ min: 50, step: 50 }} value={g.updateMs} onChange={e => setGroup(i, { updateMs: e.target.value })} />
                   <Typography variant="body2" sx={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{state.tags.filter(t => t.group === g.id).length}</Typography>
                   <IconButton size="small" aria-label={'Remove group ' + g.id} title="Remove group" onClick={() => setGroups(groups.filter((_, j) => j !== i))}><Icon name="close" size={16} /></IconButton>
                 </React.Fragment>

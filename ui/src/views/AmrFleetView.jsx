@@ -1,10 +1,10 @@
 /*
- * AmrFleetView.jsx — the mqtt-amr-fleet simulator: the distribution centre floor plan (docks, pallet
+ * AmrFleetView.jsx — the mqtt-amr-fleet simulator: the distribution center floor plan (docks, pallet
  * racking, pack-out, kitting, line-side, parking and chargers on the VDA 5050 path network) with every
  * robot drawn top-down at its live X / Y. The tags carry no heading, so each robot faces the way it last
  * moved; its load is shown from PICKING (loaded) until DROPPING (unloaded).
  *   robot      body by type (pallet mover, cart robot, tugger train), status light ring in the state's
- *              colour, scanner field while driving (red on OBSTACLE), battery bar, charging bolt
+ *              color, scanner field while driving (red on OBSTACLE), battery bar, charging bolt
  *   roster     a card per robot: state, battery, mission, speed, errors; tap a robot or card to select it
  *   controls   only the writable Sim_* fleet controls: mission demand (DemandPct), request a mission
  *              (Sim_Mission), and for the selected robot e-stop / obstacle / localization loss / drive

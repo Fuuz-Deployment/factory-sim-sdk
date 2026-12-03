@@ -18,6 +18,7 @@
  *   'run'       { running }                             controller running or not
  *   'link'      link()                                  power / connectivity changed (close sockets!)
  *   'alarm'     { op, alarm }   'fault' { op, fault }   'scenario' { op, run }
+ *   'posting'   { op: 'posted'|'waiting'|'acked'|'dropped'|'defined', posting, topic?, message }   (postings.mjs)
  *   'client'    { op, client }  'log' entry             (clients.mjs)
  *   'config'    —                                       anything persisted changed (save it)
  */
@@ -30,7 +31,8 @@ import { Alarms } from './alarms.mjs';
 import { StateModel } from './model.mjs';
 import { ScenarioRunner, validateSteps } from './scenarios.mjs';
 import { Clients, ProtocolLog } from './clients.mjs';
-import { normalizeConfig, normalizeTag, validateConfig, validateTag, MIN_UPDATE_MS } from './config.mjs';
+import { normalizeConfig, normalizeTag, validateConfig, validateTag, alarmAckTags, validateAlarmAck, MIN_UPDATE_MS } from './config.mjs';
+import { Postings, validatePostings, postingTags } from './postings.mjs';
 
 export const BASE_TICK_MS = 50;
 
@@ -94,6 +96,7 @@ export class Simulator extends EventEmitter {
     this.alarms = new Alarms();
     this.alarms.setCatalog(cfg.alarms);
     this.scenarios = new ScenarioRunner();
+    this.postings = new Postings(this);
     this._running = this.isRunning();
     this._link = this._linkKey();
     if (!first) { this.emit('structure', { op: 'reload' }); this.emit('device', { device: this.deviceView(), changed: ['*'] }); this._changed(); }
@@ -170,6 +173,9 @@ export class Simulator extends EventEmitter {
       if (ch) { batch.push(ch); }
     }
     if (batch.length) { this.emit('values', batch); }
+
+    /* production postings (after the counters moved; the handshake also runs while stopped) */
+    this.postings.tick();
   }
 
   _update(rt, now, running) {
@@ -302,10 +308,11 @@ export class Simulator extends EventEmitter {
   snapshot() {
     return {
       app: this.app, device: this.deviceView(), tags: this.tagsView(), groups: this.cfg.groups,
-      alarms: { active: this.alarms.list(), catalog: this.cfg.alarms },
+      alarms: { active: this.alarms.list(), catalog: this.cfg.alarms, ackTags: this.cfg.alarmAck || {} },
       faults: { active: this.faults.list(), random: this.cfg.randomFaults },
       scenarios: { defined: this.cfg.scenarios, running: this.scenarios.list(this.simT) },
-      model: this.cfg.model, settings: this.cfg.settings, clients: this.clients.list()
+      model: this.cfg.model, settings: this.cfg.settings, clients: this.clients.list(),
+      postings: this.postingsView()
     };
   }
 
@@ -385,6 +392,10 @@ export class Simulator extends EventEmitter {
     const tag = normalizeTag({ ...rt.tag, ...patch, id });
     const errs = validateTag(tag, this._tagCtx());
     if (errs.length) { throw httpError(400, errs.join('; '), errs); }
+    const perr = validatePostings(this.cfg.postings, new Map([...this.rts].map(([k, r]) => [k, k === id ? tag : r.tag])));
+    if (perr.length) { throw httpError(400, 'this change breaks a production posting: ' + perr.map(e => e.path + ': ' + e.message).join('; '), perr); }
+    const aerr = validateAlarmAck(this.cfg.alarmAck, new Map([...this.rts].map(([k, r]) => [k, k === id ? tag : r.tag])));
+    if (aerr.length) { throw httpError(400, 'this change breaks alarm acknowledgment: ' + aerr.join('; '), aerr); }
     const i = this.cfg.tags.findIndex(x => x.id === id);
     this.cfg.tags[i] = tag;
     const prev = rt.value;
@@ -401,6 +412,9 @@ export class Simulator extends EventEmitter {
     if (!this.rts.has(id)) { throw httpError(404, 'no tag ' + id); }
     const users = this.cfg.tags.filter(t => t.id !== id && t.generator?.type === 'follow' && t.generator.tag === id).map(t => t.id);
     if (users.length) { throw httpError(409, 'tag ' + id + ' is followed by ' + users.join(', ')); }
+    const posts = this.cfg.postings.filter(p => postingTags(p).includes(id)).map(p => p.id);
+    if (posts.length) { throw httpError(409, 'tag ' + id + ' is used by production posting ' + posts.join(', ')); }
+    if (alarmAckTags(this.cfg.alarmAck).includes(id)) { throw httpError(409, 'tag ' + id + ' is used for alarm acknowledgment (Alarms tab)'); }
     const tag = this.rts.get(id).tag;
     this.rts.delete(id);
     delete this.values[id];
@@ -424,7 +438,9 @@ export class Simulator extends EventEmitter {
     let dropped = 0;
     const scenarios = this.cfg.scenarios.map(s => { const steps = (s.steps || []).filter(keepStep); dropped += (s.steps || []).length - steps.length; return { ...s, steps }; });
     const randomFaults = this.cfg.randomFaults.filter(f => { const ok = f.target === 'device' || ids.has(f.target); if (!ok) { dropped++; } return ok; });
-    this.load({ ...this.cfg, tags, scenarios, randomFaults });
+    const postings = this.cfg.postings.filter(p => { const ok = postingTags(p).every(id => ids.has(id)); if (!ok) { dropped++; } return ok; });
+    const alarmAck = Object.fromEntries(Object.entries(this.cfg.alarmAck || {}).filter(([, t]) => { const ok = ids.has(t); if (!ok) { dropped++; } return ok; }));
+    this.load({ ...this.cfg, tags, scenarios, randomFaults, postings, alarmAck });
     return { tags: tags.length, droppedReferences: dropped };
   }
 
@@ -440,7 +456,24 @@ export class Simulator extends EventEmitter {
     this.values[id] = v;
     for (const c of this.alarms.evaluate(rt.tag, v, this.simT, rt.ts, this.values)) { this.emit('alarm', c); }
     this.emit('values', [{ id, value: v, quality: 'good', ts: rt.ts, source }]);
+    if (source !== 'alarmAck') { this._alarmAckWrite(id, v); }
     return { id, value: jsonValue(rt.tag, v) };
+  }
+
+  /* A client (Fuuz, through the gateway) acknowledges over the device's own protocol: it writes an alarm
+   * key, id or code to alarmAck.tag, or true to alarmAck.allTag. The simulator acks and resets the tag. */
+  _alarmAckWrite(id, v) {
+    const a = this.cfg.alarmAck || {};
+    if (id === a.tag && v !== '' && v !== 0) {
+      const ch = this.alarms.ackRef(v, this.clock());
+      for (const x of ch) { this.emit('alarm', x); }
+      this.log.add({ dir: ch.length ? 'in' : 'error', summary: ch.length ? `alarm ack ${v} via ${id}` : `alarm ack ${v} via ${id}: no unacknowledged alarm matches` });
+      this.write(id, typeof v === 'string' ? '' : 0, 'alarmAck');
+    } else if (id === a.allTag && v === true) {
+      for (const x of this.alarms.ackAll(this.clock())) { this.emit('alarm', x); }
+      this.log.add({ dir: 'in', summary: `alarm ack all via ${id}` });
+      this.write(id, false, 'alarmAck');
+    }
   }
 
   /* faults */
@@ -547,6 +580,32 @@ export class Simulator extends EventEmitter {
       this.log.add({ dir: 'error', summary: `scenario ${run.id}: ${s.action} failed: ${e.message}` });
     }
   }
+
+  /* production postings */
+  postingsView() { return { defined: this.cfg.postings, status: this.postings.list(), history: this.postings.history }; }
+
+  setPostings(list) {
+    const errs = validatePostings(list, this.rts.size ? new Map([...this.rts].map(([id, r]) => [id, r.tag])) : new Map());
+    if (errs.length) { throw httpError(400, errs.map(e => e.path + ': ' + e.message).join('; '), errs); }
+    this.cfg.postings = list || [];
+    this.postings.set(this.cfg.postings);
+    this.emit('posting', { op: 'defined' });
+    this._changed();
+    return this.postingsView();
+  }
+
+  postNow(id) { return this.postings.postNow(id); }
+
+  /* alarm acknowledgment tags */
+  setAlarmAck(a) {
+    const v = { ...(a?.tag ? { tag: a.tag } : {}), ...(a?.allTag ? { allTag: a.allTag } : {}) };
+    const errs = validateAlarmAck(v, new Map([...this.rts].map(([id, r]) => [id, r.tag])));
+    if (errs.length) { throw httpError(400, errs.join('; '), errs); }
+    this.cfg.alarmAck = v;
+    this._changed();
+    return v;
+  }
+  ackPosting(id) { return this.postings.ack(id); }
 
   /* config */
   exportConfig() { return structuredClone(this.cfg); }

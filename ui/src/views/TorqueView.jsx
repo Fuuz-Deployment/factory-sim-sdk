@@ -1,6 +1,6 @@
 /*
  * TorqueView.jsx — the openprotocol-torque simulator: a fastening station. A wall-mounted tightening
- * controller (colour display with the last result, torque/angle trace in its limit window, batch
+ * controller (color display with the last result, torque/angle trace in its limit window, batch
  * counter, membrane keypad), a pistol-grip nutrunner hanging from a spring balancer with its ring LED,
  * and the wheel hub whose bolt circle fills as the batch progresses.
  * Original line art in the rough form factor of the equipment; everything is driven by live sim state.

@@ -1,5 +1,5 @@
 /*
- * CncView.jsx — the mtconnect-cnc simulator: the machine (a vertical machining centre, or a lathe for
+ * CncView.jsx — the mtconnect-cnc simulator: the machine (a vertical machining center, or a lathe for
  * lathe presets) with the spindle and axes moving from live positions, and a stainless operator pendant
  * beside it, in the style of a modern CNC side panel (no vendor marks):
  *   POWER ON / OFF   clears / injects the power-off fault
