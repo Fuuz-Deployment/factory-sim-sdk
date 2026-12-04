@@ -5,7 +5,7 @@ import IconButton from '@mui/material/IconButton';
 import { api } from '../lib/live.js';
 import {
   Btn, Card, CardGrid, CopyButton, Errors, Icon, FormGrid, JsonArea, MONO, PageHead, SectionTitle, Segmented, SelectIn, Span, TextIn, Toggle,
-  useAction, fmtDuration
+  useAction, fmtDuration, isEnterprise
 } from '../components.jsx';
 
 /* a label / value list (endpoint facts, uptime) */
@@ -42,7 +42,7 @@ function Settings({ state, notify, onError }) {
   };
   const dirty = JSON.stringify(form) !== JSON.stringify(state.settings || {});
   return (
-    <Card title="Protocol settings" hint="Options this simulator adds on top of the common ones."
+    <Card title={isEnterprise(state.meta) ? 'System settings and users' : 'Protocol settings'} hint={isEnterprise(state.meta) ? 'System id, client, logon users and the background activity.' : 'Options this simulator adds on top of the common ones.'}
       right={<Btn small kind="text" onClick={() => setJson(json === null ? JSON.stringify(state.settings || {}, null, 2) : null)}>{json === null ? 'Edit as JSON' : 'Back to form'}</Btn>}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {json === null ? (
@@ -100,14 +100,15 @@ export default function Device({ state, refresh, notify, onError }) {
   const powered = d.link?.powered !== false;
   const setGroup = (i, patch) => setGroups(groups.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
+  const ent = isEnterprise(meta);
   return (
     <Box>
-      <PageHead title="Device" question="What the client sees: name, identity, run state, and how often values change."
-        actions={<Btn kind="primary" disabled={!dirty || busy} onClick={save}>Save device</Btn>} />
+      <PageHead title={ent ? 'System & Users' : 'Device'} question={ent ? 'What the system reports about itself, where clients connect, and the logon users Fuuz can use.' : 'What the client sees: name, identity, run state, and how often values change.'}
+        actions={<Btn kind="primary" disabled={!dirty || busy} onClick={save}>{ent ? 'Save system' : 'Save device'}</Btn>} />
       <CardGrid>
-        <Card title="Identity" hint="Renaming changes what the protocol reports (controller name, device name, node id…).">
+        <Card title="Identity" hint={ent ? 'What the system reports about itself.' : 'Renaming changes what the protocol reports (controller name, device name, node id…).'}>
           <FormGrid min={180}>
-            <TextIn label="Device name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+            <TextIn label={ent ? 'System name' : 'Device name'} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
             <TextIn label="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
             {idFields.map(f => (
               f.type === 'select'
@@ -129,11 +130,11 @@ export default function Device({ state, refresh, notify, onError }) {
             ))}
             {!meta.endpoints?.length && <Typography variant="body2" color="text.secondary">This app does not list endpoints.</Typography>}
             {meta.notes && <Typography variant="body2" color="text.secondary">{meta.notes}</Typography>}
-            <Facts rows={[['Uptime', fmtDuration(d.uptimeS)], ['Simulated time', fmtDuration(d.simTimeS)], ['Seed', <Box component="span" sx={MONO}>{d.seed}</Box>]]} />
+            <Facts rows={ent ? [['Uptime', fmtDuration(d.uptimeS)]] : [['Uptime', fmtDuration(d.uptimeS)], ['Simulated time', fmtDuration(d.simTimeS)], ['Seed', <Box component="span" sx={MONO}>{d.seed}</Box>]]} />
           </Box>
         </Card>
 
-        <Card title="Run control" hint="STOP freezes every value (writes are still accepted), as on a controller in STOP / PROGRAM.">
+        {!ent && <Card title="Run control" hint="STOP freezes every value (writes are still accepted), as on a controller in STOP / PROGRAM.">
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
               <Segmented label="Run state" value={d.run} onChange={setRun} options={[{ value: 'run', label: 'Run' }, { value: 'stop', label: 'Stop' }]} />
@@ -145,11 +146,11 @@ export default function Device({ state, refresh, notify, onError }) {
               {d.stateHeld && <Btn small kind="text" onClick={release}>Release to automatic</Btn>}
             </Box>
           </Box>
-        </Card>
+        </Card>}
 
         {hasSettings(state) && <Span><Settings state={state} notify={notify} onError={onError} /></Span>}
 
-        <Card title="Rates" hint="Real-time update cadence. Time acceleration speeds up the process, not the update rate.">
+        {!ent && <Card title="Rates" hint="Real-time update cadence. Time acceleration speeds up the process, not the update rate.">
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <FormGrid min={180}>
               <TextIn label="Default update rate (ms)" hint="Tags without their own rate or group" type="number" inputProps={{ min: 50, step: 50 }} value={form.updateMs} onChange={e => setForm({ ...form, updateMs: e.target.value })} />
@@ -174,7 +175,7 @@ export default function Device({ state, refresh, notify, onError }) {
               <Btn small kind="primary" disabled={busy || JSON.stringify(groups) === JSON.stringify(state.groups)} onClick={saveGroups}>Save groups</Btn>
             </Box>
           </Box>
-        </Card>
+        </Card>}
       </CardGrid>
     </Box>
   );

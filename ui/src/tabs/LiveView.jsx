@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
 import Box from '@mui/material/Box';
-import { Card, PageHead, Btn, useAction } from '../components.jsx';
+import { Card, PageHead, Btn, useAction, isEnterprise } from '../components.jsx';
 import { api } from '../lib/live.js';
 import { viewFor, hasOwnView, signals } from '../views/index.js';
 import { useHmi } from '../views/panel.jsx';
@@ -20,6 +20,19 @@ export default function LiveView({ state, notify, onError }) {
   const unacked = state.alarms.active.filter(a => !a.acked);
   const setRun = v => run(async () => { await api('PUT', '/api/device', { run: v }); notify(v === 'run' ? 'Controller to RUN' : 'Controller to PROGRAM / stop'); });
   const ackAll = () => run(async () => { await api('POST', '/api/alarms/ack-all', {}); notify('Alarms acknowledged'); });
+  if (isEnterprise(state.meta)) {
+    /* an enterprise system: its own screens (orders, stock, the console), no controller, run state or tower light */
+    return (
+      <Box>
+        <PageHead title="System View" question="What is in the system right now, and what clients and its own users are doing in it. Everything Fuuz reads or posts shows up here." />
+        <Card pad={false} sx={{ overflow: 'hidden', bgcolor: 'var(--mes-bg-surface)' }}>
+          <Box sx={{ p: 1.5 }}>
+            <Suspense fallback={<Box sx={{ p: 4, color: 'text.secondary' }}>Loading…</Box>}><View s={s} state={state} settings={state.settings || {}} hmi={hmi} /></Suspense>
+          </Box>
+        </Card>
+      </Box>
+    );
+  }
   return (
     <Box>
       <PageHead title="Live View" question={hasOwnView(appId)

@@ -13,7 +13,7 @@ import { ToastProvider, useToast } from './kit/components/Feedback';
 import { StatusDot } from './kit/components/Status';
 import { Icon } from './kit/components/icons';
 import { useLive } from './lib/live.js';
-import { Banner, StatePill, Pill, DialogsProvider, fmtDuration } from './components.jsx';
+import { Banner, StatePill, Pill, DialogsProvider, fmtDuration, isEnterprise } from './components.jsx';
 import { FuuzLogo } from './icons.jsx';
 import { gatewayLink } from './lib/gateway.js';
 import Device from './tabs/Device.jsx';
@@ -35,19 +35,20 @@ import Troubleshooting from './tabs/Troubleshooting.jsx';
  * menu and theme toggles; no breadcrumbs, bell or avatar), the shared-ui SideNav as the only navigation, the page on
  * the kit's page surface, and the Fuuz status footer. Everything inside follows the kit (KitTheme: --mes-*
  * tokens, light and dark). Connect to Fuuz appears only when the sim was installed with a gateway (meta.fuuz).
+ * Enterprise systems (the SAP simulators) drop the device-only pages (device: true) and use enterpriseLabel.
  */
 const PAGES = [
   { id: 'connect', label: 'Connect to Fuuz', icon: 'link', C: Connect, fuuz: true, section: 'fuuz' },
-  { id: 'view', label: 'Live View', icon: 'eye', C: LiveView, section: 'simulate' },
-  { id: 'device', label: 'Device & Rates', icon: 'machine', C: Device, section: 'simulate' },
-  { id: 'browse', label: 'Tag Browser', icon: 'folder', C: Browser, section: 'simulate' },
-  { id: 'tags', label: 'Tags', icon: 'tag', C: Tags, section: 'simulate' },
-  { id: 'faults', label: 'Faults', icon: 'wrench', C: Faults, section: 'simulate' },
-  { id: 'alarms', label: 'Alarms', icon: 'bell', C: Alarms, section: 'simulate' },
-  { id: 'scenarios', label: 'Scenarios', icon: 'play', C: Scenarios, section: 'simulate' },
-  { id: 'posting', label: 'Production Posting', icon: 'box', C: Postings, section: 'simulate' },
+  { id: 'view', label: 'Live View', enterpriseLabel: 'System View', icon: 'eye', C: LiveView, section: 'simulate' },
+  { id: 'device', label: 'Device & Rates', enterpriseLabel: 'System & Users', enterpriseIcon: 'building', icon: 'machine', C: Device, section: 'simulate' },
+  { id: 'browse', label: 'Tag Browser', icon: 'folder', C: Browser, section: 'simulate', device: true },
+  { id: 'tags', label: 'Tags', icon: 'tag', C: Tags, section: 'simulate', device: true },
+  { id: 'faults', label: 'Faults', enterpriseLabel: 'Outages', icon: 'wrench', C: Faults, section: 'simulate' },
+  { id: 'alarms', label: 'Alarms', icon: 'bell', C: Alarms, section: 'simulate', device: true },
+  { id: 'scenarios', label: 'Scenarios', icon: 'play', C: Scenarios, section: 'simulate', device: true },
+  { id: 'posting', label: 'Production Posting', icon: 'box', C: Postings, section: 'simulate', device: true },
   { id: 'clients', label: 'Clients', icon: 'users', C: Clients, section: 'monitor' },
-  { id: 'log', label: 'Protocol Log', icon: 'list', C: Log, section: 'monitor' },
+  { id: 'log', label: 'Protocol Log', enterpriseLabel: 'Request Log', icon: 'list', C: Log, section: 'monitor' },
   { id: 'config', label: 'Config', icon: 'settings', C: Config, section: 'admin' },
   { id: 'help', label: 'Troubleshooting', icon: 'help', C: Troubleshooting, section: 'admin' }
 ];
@@ -88,7 +89,8 @@ function Shell({ mode, flip }) {
   const { state } = live;
   const toast = useToast();
   const fuuz = !!state.meta?.fuuz;
-  const pages = PAGES.filter(p => !p.fuuz || fuuz);
+  const ent = isEnterprise(state.meta);
+  const pages = PAGES.filter(p => (!p.fuuz || fuuz) && !(ent && p.device)).map(p => (ent ? { ...p, label: p.enterpriseLabel || p.label, icon: p.enterpriseIcon || p.icon } : p));
   const known = id => PAGES.some(p => p.id === id);
   const [tab, setTab] = useState(() => (known(location.hash.slice(1)) ? location.hash.slice(1) : 'view'));
   const narrow = useMediaQuery('(max-width: 900px)');
@@ -101,7 +103,7 @@ function Shell({ mode, flip }) {
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  const page = pages.find(p => p.id === tab) || pages.find(p => p.id === 'device');
+  const page = pages.find(p => p.id === tab) || pages.find(p => p.id === 'view');
   useEffect(() => { if (state.device) { document.title = `${page.label} · ${state.device.name} · ${state.meta?.app?.title || 'Simulator'}`; } }, [state.device?.name, state.meta, page.label]);
 
   const notify = useCallback((msg, kind = 'ok') => {
@@ -126,10 +128,10 @@ function Shell({ mode, flip }) {
     <SideNav sections={sections} activeId={page.id} onSelect={go} collapsed={narrow ? false : collapsed} onCollapsedChange={setMenu} width={240} aria-label="Simulator"
       header={(
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          <Icon name="machine" size={20} />
+          <Icon name={ent ? 'building' : 'machine'} size={20} />
           {(narrow || !collapsed) && (
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="overline" component="div" color="text.secondary" sx={{ lineHeight: 1.4 }}>{app?.protocol || 'Device'}</Typography>
+              <Typography variant="overline" component="div" color="text.secondary" sx={{ lineHeight: 1.4 }}>{app?.protocol || (ent ? 'System' : 'Device')}</Typography>
               <Typography sx={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2 }} noWrap title={d?.description}>{d?.name || '…'}</Typography>
             </Box>
           )}
@@ -151,11 +153,11 @@ function Shell({ mode, flip }) {
         {d && !narrow && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <StatePill state={d.state} label={d.state + (d.stateHeld ? ' (held)' : '')} />
-            <Pill tone={d.running ? 'ok' : 'error'} variant="solid" size="sm">{d.running ? 'RUN' : 'STOP'}</Pill>
+            {!ent && <Pill tone={d.running ? 'ok' : 'error'} variant="solid" size="sm">{d.running ? 'RUN' : 'STOP'}</Pill>}
             {!d.link?.powered && <Pill tone="error" variant="solid" size="sm">POWER OFF</Pill>}
             {d.link?.powered && !d.link?.up && <Pill tone="error" variant="solid" size="sm">LINK DOWN</Pill>}
-            {deviceFaults.length > 0 && <Pill tone="warning" variant="solid" size="sm">{deviceFaults.length} device fault{deviceFaults.length > 1 ? 's' : ''}</Pill>}
-            {d.timeFactor !== 1 && <Pill tone="neutral" variant="solid" size="sm">×{d.timeFactor}</Pill>}
+            {deviceFaults.length > 0 && <Pill tone="warning" variant="solid" size="sm">{deviceFaults.length} {ent ? 'outage' : 'device fault'}{deviceFaults.length > 1 ? 's' : ''}</Pill>}
+            {!ent && d.timeFactor !== 1 && <Pill tone="neutral" variant="solid" size="sm">×{d.timeFactor}</Pill>}
             <Tooltip title={gw.detail}>
               <Box component="button" onClick={() => go('clients')} sx={{ ...barChip, border: 0, cursor: 'pointer', font: 'inherit', fontSize: 12 }} aria-label={(gw.publisher ? 'Broker: ' : 'Fuuz gateway: ') + gw.label}>
                 <StatusDot status={gw.tone} pulse={gw.tone === 'ok'} size={8} />{gw.short}
@@ -195,7 +197,7 @@ function Shell({ mode, flip }) {
 
       {/* status footer */}
       <Box component="footer" sx={{ gridArea: 'foot', display: 'flex', alignItems: 'center', gap: 2, px: 1.5, bgcolor: 'var(--mes-bg-table-header)', color: 'text.primary', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', borderTop: '1px solid var(--mes-divider)', zIndex: 2 }}>
-        <span>{d ? <>Uptime: {fmtDuration(d.uptimeS)} · simulated {fmtDuration(d.simTimeS)}</> : '—'}</span>
+        <span>{d ? <>Uptime: {fmtDuration(d.uptimeS)}{ent ? '' : <> · simulated {fmtDuration(d.simTimeS)}</>}</> : '—'}</span>
         <Box sx={{ flex: 1 }} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }} title={gw.detail}><StatusDot status={gw.tone} size={8} />{gw.publisher ? 'Broker' : 'Fuuz gateway'}: {gw.label}</Box>
         {state.meta?.host && !narrow && <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}><Icon name="building" size={14} />{state.meta.host.hostname} {state.meta.host.addresses?.[0]?.address}</Box>}

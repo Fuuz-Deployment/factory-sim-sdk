@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
 import { byHost } from '../lib/gateway.js';
 import { DenseTable } from '../kit/tables/DenseTable';
-import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn, download, useAction, useConfirm } from '../components.jsx';
+import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn, download, useAction, useConfirm, isEnterprise } from '../components.jsx';
 
 /*
  * Where this simulator runs (host, addresses, endpoints: what a Fuuz gateway should point at), who is
@@ -75,6 +75,7 @@ export default function Config({ state, refresh, notify, onError }) {
   const resolved = clients.some(c => 'host' in c);
   const shortHost = h => (h ? h.replace(/\.plant-floor$/, '') : '—');
   const presetInfo = presets.find(p => p.id === preset);
+  const ent = isEnterprise(state.meta);
 
   return (
     <Box>
@@ -116,14 +117,14 @@ export default function Config({ state, refresh, notify, onError }) {
           {clients.length > 0 && !resolved && <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>Host names and gateway detection need the updated simulator core (rebuild this simulator's image).</Typography>}
         </Card>
 
-        <Card title="Whole config" hint="Device, tags, groups, model, alarms, scenarios, random faults.">
+        <Card title="Whole config" hint={ent ? 'System identity, users and settings.' : 'Device, tags, groups, model, alarms, scenarios, random faults.'}>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Btn kind="primary" onClick={() => download('/api/config/export')}>Export JSON</Btn>
             <FileButton label="Import JSON" accept=".json,application/json" onFile={importConfig} />
           </Box>
         </Card>
 
-        <Card title="Tags only" hint="Export or import the tag list as CSV or JSON.">
+        {!ent && <Card title="Tags only" hint="Export or import the tag list as CSV or JSON.">
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Typography variant="caption" color="text.secondary">CSV columns: id, name, description, dataType, arrayLength, unit, min, max, writable, updateMs, group, decimals, generator, alarms, address (JSON cells).</Typography>
             <SelectIn label="Import mode" value={mode} onChange={e => setMode(e.target.value)}
@@ -133,11 +134,11 @@ export default function Config({ state, refresh, notify, onError }) {
               <FileButton label="Import CSV / JSON" accept=".csv,.json,text/csv,application/json" onFile={importTags} />
             </Box>
           </Box>
-        </Card>
+        </Card>}
 
-        <Card title="Reset to a preset" hint="The predefined devices this app ships with.">
+        <Card title="Reset to a preset" hint={ent ? 'The predefined systems this app ships with, with their seed data.' : 'The predefined devices this app ships with.'}>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <SelectIn label="Preset" value={preset} onChange={e => setPreset(e.target.value)} options={presets.map(p => ({ value: p.id, label: `${p.title} (${p.tags} tags)` }))} />
+            <SelectIn label="Preset" value={preset} onChange={e => setPreset(e.target.value)} options={presets.map(p => ({ value: p.id, label: ent ? p.title : `${p.title} (${p.tags} tags)` }))} />
             {presetInfo?.description && <Typography variant="body2" color="text.secondary">{presetInfo.description}</Typography>}
             <Box><Btn kind="danger" disabled={busy || !preset} onClick={reset}>Reset to preset</Btn></Box>
           </Box>

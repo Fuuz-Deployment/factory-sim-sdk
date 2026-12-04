@@ -238,3 +238,11 @@ export function parseLoose(s) {
 export function download(url) { const a = document.createElement('a'); a.href = url; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
 
 export function useTick(ms = 1000) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set(x => x + 1), ms); return () => clearInterval(t); }, [ms]); }
+
+/* Enterprise systems (meta.app.kind 'enterprise': the SAP simulators) are not devices: no tags, alarms, run state or
+   rates in their pages, and outages instead of device faults. */
+export const isEnterprise = meta => meta?.app?.kind === 'enterprise';
+export const ENTERPRISE_OUTAGES = {
+  notRunning: 'Application server stopped', powerOff: 'System down (port closed)', commLoss: 'Network drop (accept, then close)',
+  refuse: 'Refuse new connections', latency: 'Slow responses', flap: 'Intermittent network', protocolError: 'Error responses'
+};

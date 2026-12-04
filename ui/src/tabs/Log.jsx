@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import { api } from '../lib/live.js';
-import { Btn, Card, EmptyState, MONO, PageHead, Pill, Segmented, TextIn, fmtTime } from '../components.jsx';
+import { Btn, Card, EmptyState, MONO, PageHead, Pill, Segmented, TextIn, fmtTime, isEnterprise } from '../components.jsx';
 
 const DIR_TONE = { in: 'info', out: 'ok', error: 'error', info: 'neutral' };
 
@@ -27,7 +27,7 @@ export default function Log({ state, clearLog, onError }) {
 
   return (
     <Box>
-      <PageHead title="Protocol log" question="What clients sent and what the device answered. The last 1,000 entries."
+      <PageHead title={isEnterprise(state.meta) ? 'Request log' : 'Protocol log'} question={isEnterprise(state.meta) ? 'What clients asked the system and what it answered. The last 1,000 entries.' : 'What clients sent and what the device answered. The last 1,000 entries.'}
         actions={<>
           <TextIn placeholder="Filter…" value={q} onChange={e => setQ(e.target.value)} width={200} />
           <Segmented label="Direction" value={dir} onChange={setDir} options={[{ value: 'all', label: 'All' }, { value: 'in', label: 'In' }, { value: 'out', label: 'Out' }, { value: 'error', label: 'Errors' }, { value: 'info', label: 'Info' }]} />

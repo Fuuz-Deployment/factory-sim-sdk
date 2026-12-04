@@ -9,7 +9,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import { api } from '../lib/live.js';
 import { DenseTable } from '../kit/tables/DenseTable';
-import { Btn, Card, CardGrid, EmptyState, Errors, FormGrid, MONO, PageHead, SelectIn, TextIn, fmtAgo, parseLoose, useAction } from '../components.jsx';
+import { Btn, Card, CardGrid, EmptyState, Errors, FormGrid, MONO, PageHead, SelectIn, TextIn, fmtAgo, parseLoose, useAction, isEnterprise, ENTERPRISE_OUTAGES } from '../components.jsx';
 
 const PARAM_HINTS = {
   ms: 'reply delay', jitterMs: '± random', upS: 'seconds up', downS: 'seconds down', rate: '0..1 of requests',
@@ -43,13 +43,14 @@ export default function Faults({ state, refresh, notify, onError }) {
     } catch (e) { setErr(e); }
   });
   const clear = id => run(async () => { await api('DELETE', '/api/faults/' + id); });
-  const clearAll = () => run(async () => { await api('DELETE', '/api/faults'); notify('All faults cleared'); });
-  const quick = (t, p = {}) => run(async () => { await api('POST', '/api/faults', { target: 'device', type: t, params: p }); notify('Fault started: ' + t); });
+  const clearAll = () => run(async () => { await api('DELETE', '/api/faults'); notify(isEnterprise(meta) ? 'All outages ended' : 'All faults cleared'); });
+  const quick = (t, p = {}) => run(async () => { await api('POST', '/api/faults', { target: 'device', type: t, params: p }); notify((isEnterprise(meta) ? 'Outage started: ' + (ENTERPRISE_OUTAGES[t] || t) : 'Fault started: ' + t)); });
 
   const label = f => (f.target === 'device' ? meta.deviceFaults[f.type]?.label : meta.tagFaults[f.type]?.label) || f.type;
   const targets = [{ value: 'device', label: 'Device (connection / controller)' }, ...state.tags.map(t => ({ value: t.id, label: t.id }))];
   const active = state.faults.active;
 
+  if (isEnterprise(meta)) { return <Outages active={active} busy={busy} quick={quick} clear={clear} clearAll={clearAll} />; }
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHead title="Faults" question="Break the device the way real equipment breaks: bad sensors, a dead network, a stopped controller."
@@ -94,6 +95,34 @@ export default function Faults({ state, refresh, notify, onError }) {
       </Card>
 
       <RandomFaults state={state} refresh={refresh} notify={notify} onError={onError} />
+    </Box>
+  );
+}
+
+/* An enterprise system's outages: the system or its network goes down, no tags or sensors to break. */
+function Outages({ active, busy, quick, clear, clearAll }) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <PageHead title="Outages" question="Take the system down the way production systems go down, and watch how the Fuuz flows calling it cope."
+        actions={<Btn disabled={!active.length || busy} onClick={clearAll}>End all outages</Btn>} />
+      <Card title="Start an outage" hint="One click; end it from Active outages.">
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          {Object.keys(ENTERPRISE_OUTAGES).map(t => <Btn key={t} disabled={busy} onClick={() => quick(t, QUICK.find(q => q[0] === t)?.[2])}>{ENTERPRISE_OUTAGES[t]}</Btn>)}
+        </Box>
+      </Card>
+      <Card title="Active outages" pad={false}>
+        {active.length ? (
+          <DenseTable label="Active outages" rows={active} rowKey={f => String(f.id)} stateKey={false} pageSize={0} rowTone={() => 'warning'}
+            columns={[
+              { id: 'fault', header: 'Outage', minWidth: 220, value: f => ENTERPRISE_OUTAGES[f.type] || f.type },
+              { id: 'source', header: 'Source', width: 110, value: f => f.source },
+              { id: 'started', header: 'Started', width: 110, value: f => f.startedAt || 0, render: f => `${fmtAgo(f.startedAt)} ago` },
+              { id: 'ends', header: 'Ends', width: 160, value: f => (f.durationS ? `after ${f.durationS} s` : 'when ended') },
+              { id: 'act', header: '', width: 90, sortable: false, value: () => '', render: f => <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><Btn small kind="text" onClick={() => clear(f.id)}>End</Btn></Box> }
+            ]}
+            sx={{ height: tableH(active.length) }} />
+        ) : <EmptyState compact title="No outages" description="The system is up." />}
+      </Card>
     </Box>
   );
 }
