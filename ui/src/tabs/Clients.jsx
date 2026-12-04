@@ -4,7 +4,7 @@ import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
 import { byHost, gatewayLink } from '../lib/gateway.js';
 import { DenseTable } from '../kit/tables/DenseTable';
-import { Btn, Card, CardGrid, EmptyState, KpiTile, MONO, PageHead, Pill, RelativeTime, StatusDot, fmtAgo, useAction, useTick } from '../components.jsx';
+import { Btn, Card, CardGrid, EmptyState, KpiTile, MONO, PageHead, Pill, RelativeTime, StatusDot, fmtAgo, useAction, useTick, isEnterprise } from '../components.jsx';
 
 /* split "172.30.0.3:56102" / "[::1]:502" into ip and port; the new core also sends c.ip */
 function addr(c) {
@@ -76,7 +76,7 @@ export default function Clients({ state, notify, onError }) {
         </Card>
       </CardGrid>
 
-      <Card title="Connected clients" hint="Every protocol connection to this device" pad={false}>
+      <Card title="Connected clients" hint={isEnterprise(state.meta) ? 'Every client connection to this system' : 'Every protocol connection to this device'} pad={false}>
         {list.length ? (
           <DenseTable label="Protocol clients" rows={list} rowKey={c => c.id}
             rowTone={c => (c.lastError ? 'warning' : null)}
