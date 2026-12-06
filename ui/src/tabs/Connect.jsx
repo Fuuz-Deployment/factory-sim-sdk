@@ -10,7 +10,7 @@ import { Banner, Btn, Card, CopyButton, MONO, PageHead, Pill, ProgressBar, Statu
 
 /*
  * Connect to Fuuz: the step-by-step guide shown after an install (meta.fuuz comes from the install
- * compose, one simulator with its own gateway). Checks it can make are live (simulator, gateway, the
+ * compose; every simulator shares one gateway, sims-gateway). Checks it can make are live (simulator, gateway, the
  * gateway reading the sim); the steps done in Fuuz are ticked by the user and remembered in this browser.
  */
 const KEY = 'plant-sims.connect';
@@ -86,7 +86,7 @@ export default function Connect({ state }) {
 
   return (
     <Box>
-      <PageHead title="Connect to Fuuz" question={`Your simulator is installed. These steps connect it to your Fuuz environment through its own gateway, ${f.gatewayName}. ${doneCount} of ${total} done.`} />
+      <PageHead title="Connect to Fuuz" question={`Your simulator is installed. These steps connect it to your Fuuz environment through the shared simulators gateway, ${f.gatewayName}: pair it once and every simulator uses it. ${doneCount} of ${total} done.`} />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <ProgressBar value={(100 * doneCount) / total} label={`${doneCount} of ${total} steps done`} tone={doneCount === total ? 'ok' : 'info'} />
 
@@ -99,7 +99,7 @@ export default function Connect({ state }) {
         </Step>
 
         <Step n={2} title="Gateway running" status={steps.gateway}>
-          The Fuuz device gateway runs next to the simulator in Docker.
+          The Fuuz device gateway runs in Docker next to the simulators, shared by all of them.
           {gw && !gw.up && <> It is not answering yet ({gw.error}). It takes up to a minute after install; if it stays like this, run the installer again.</>}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }} title={link.detail}>
             <StatusDot status={link.tone} pulse={link.tone === 'ok'} size={10} />
@@ -108,6 +108,7 @@ export default function Connect({ state }) {
         </Step>
 
         <Step n={3} title="Pair the gateway with Fuuz" status={steps.pair} manual onToggle={v => tick('pair', v)}>
+          <Box sx={{ mb: 1 }}>Already paired it for another simulator? Tick this step and go on.</Box>
           <ol>
             <li>Open the gateway: {f.gatewayUrl ? <Link href={f.gatewayUrl} {...ext}>{f.gatewayUrl}</Link> : 'the gateway UI'}</li>
             <li>Sign in with your Fuuz email and password, and enter your Fuuz domain{base ? <> <Copy text={base.replace(/^https?:\/\//, '')} /></> : ' (the address you open Fuuz at, e.g. acme.fuuz.app)'}. Your password goes to Fuuz only, never to this simulator.</li>
