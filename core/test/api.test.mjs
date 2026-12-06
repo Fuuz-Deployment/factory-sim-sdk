@@ -131,3 +131,9 @@ test('static UI fallback page when the UI is not built, 404 for unknown API rout
   assert.equal(r.status, 200);
   assert.equal((await api('GET', '/api/nope')).status, 404);
 });
+
+test('a malformed URL gets 400 and the simulator keeps running', async () => {
+  assert.equal((await fetch(base + '/%E0%A4%A')).status, 400);
+  assert.equal((await fetch(base + '/api/tags/%E0%A4%A')).status, 400);
+  assert.equal((await api('GET', '/api/health')).status, 200);
+});

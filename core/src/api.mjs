@@ -204,7 +204,8 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
 
   /* ── static UI ── */
   const serveStatic = (req, res, url) => {
-    let rel = decodeURIComponent(url.pathname);
+    let rel;
+    try { rel = decodeURIComponent(url.pathname); } catch { return send(res, 400, { error: 'bad path' }); }
     if (rel === '/' || !path.extname(rel)) { rel = '/index.html'; }
     const file = path.normalize(path.join(uiDir, rel));
     if (!file.startsWith(path.normalize(uiDir))) { return send(res, 403, { error: 'forbidden' }); }
@@ -220,7 +221,8 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
   };
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: 'bad request' }); }
     if (req.method === 'OPTIONS') { return send(res, 204, ''); }
     if (!url.pathname.startsWith('/api/')) {
       if (req.method === 'GET' || req.method === 'HEAD') { return serveStatic(req, res, url); }
@@ -237,7 +239,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
         if (Array.isArray(out) && typeof out[0] === 'number' && out.length >= 2 && out.length <= 4 && (out.length > 2 || (out[1] && typeof out[1] === 'object' && !Array.isArray(out[1])))) { return send(res, out[0], out[1], out[2], out[3]); }
         return send(res, 200, out);
       } catch (e) {
-        return send(res, e.status || 500, { error: e.message, details: e.details });
+        return send(res, e.status || (e instanceof URIError ? 400 : 500), { error: e.message, details: e.details });
       }
     }
     return send(res, 404, { error: 'no route ' + req.method + ' ' + url.pathname });
