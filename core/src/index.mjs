@@ -23,15 +23,17 @@
  *   DEVICE_NAME   device name on first boot
  *   SEED          random seed on first boot
  *   TIME_FACTOR   time acceleration on first boot
+ *   SIM_ALLOWED_ORIGINS  extra browser origins allowed to call the API ('*' = any); see api.mjs apiSecurity
+ *   SIM_API_TOKEN        when set, API writes need this token (x-sim-token or Authorization: Bearer)
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Simulator } from './engine.mjs';
-import { createApi, fuuzSetup } from './api.mjs';
+import { createApi, fuuzSetup, apiSecurity } from './api.mjs';
 
 export { Simulator } from './engine.mjs';
-export { createApi, fuuzSetup } from './api.mjs';
+export { createApi, fuuzSetup, apiSecurity, originAllowed } from './api.mjs';
 export { DATA_TYPES, coerce, coerceScalar, jsonValue, isNumericType } from './types.mjs';
 export { GENERATOR_TYPES, makeGenerator } from './generators.mjs';
 export { TAG_FAULTS, DEVICE_FAULTS } from './faults.mjs';
@@ -118,7 +120,7 @@ export async function startSim(opts) {
   sim.on('config', () => store.saveSoon(() => sim.exportConfig()));
   sim.start();
 
-  const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir, fuuz: fuuzSetup(env), routes: opts.routes });
+  const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir, fuuz: fuuzSetup(env), routes: opts.routes, security: apiSecurity(env) });
   const port = +(env.UI_PORT || opts.uiPort || 8080);
   const host = env.UI_HOST || '0.0.0.0';
   await new Promise((res, rej) => { api.server.once('error', rej); api.server.listen(port, host, res); });

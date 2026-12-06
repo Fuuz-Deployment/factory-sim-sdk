@@ -8,15 +8,30 @@
  */
 import { useEffect, useReducer, useRef } from 'react';
 
-export async function api(method, path, body, type = 'application/json') {
+/* SIM_API_TOKEN: a simulator started with it refuses writes without the token. The UI asks once and keeps it in
+   this browser (per simulator address); a refused token is asked for again. */
+const TOKEN_KEY = 'simApiToken:' + (typeof location !== 'undefined' ? location.host : '');
+export const authHeaders = () => { try { const t = localStorage.getItem(TOKEN_KEY); return t ? { 'x-sim-token': t } : {}; } catch { return {}; } };
+function askToken(again) {
+  if (typeof window === 'undefined' || typeof window.prompt !== 'function') { return false; }
+  const t = window.prompt(again ? 'That token was refused. API token for this simulator (SIM_API_TOKEN):' : 'This simulator needs its API token for changes (SIM_API_TOKEN):');
+  if (!t) { return false; }
+  try { localStorage.setItem(TOKEN_KEY, t.trim()); } catch { return false; }
+  return true;
+}
+
+export async function api(method, path, body, type = 'application/json', retried = false) {
   const r = await fetch(path, {
     method,
-    headers: body !== undefined ? { 'content-type': type } : {},
+    headers: { ...(body !== undefined ? { 'content-type': type } : {}), ...(method === 'GET' ? {} : authHeaders()) },
     body: body === undefined ? undefined : (type === 'application/json' ? JSON.stringify(body) : body)
   });
   const text = await r.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch { json = text; }
+  if (r.status === 401 && json?.code === 'token' && !retried && askToken(Object.keys(authHeaders()).length > 0)) {
+    return api(method, path, body, type, true);
+  }
   if (!r.ok) {
     const e = new Error(json?.error || r.statusText);
     e.details = json?.details; e.status = r.status;

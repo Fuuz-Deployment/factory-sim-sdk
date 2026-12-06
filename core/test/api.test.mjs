@@ -137,3 +137,30 @@ test('a malformed URL gets 400 and the simulator keeps running', async () => {
   assert.equal((await fetch(base + '/api/tags/%E0%A4%A')).status, 400);
   assert.equal((await api('GET', '/api/health')).status, 200);
 });
+
+test('origin rules: same private host any port, allowlist, and no Origin pass; foreign origins do not', async () => {
+  const { originAllowed } = await import('../src/api.mjs');
+  assert.equal(originAllowed(undefined, 'localhost:7045'), true);
+  assert.equal(originAllowed('http://localhost:8099', 'localhost:7045'), true);
+  assert.equal(originAllowed('http://fuuz-sims', 'fuuz-sims:7045'), true);
+  assert.equal(originAllowed('http://pc.tail1234.ts.net:8099', 'pc.tail1234.ts.net:7045'), true);
+  assert.equal(originAllowed('http://192.168.1.20', '192.168.1.20:7045'), true);
+  assert.equal(originAllowed('https://evil.example', 'localhost:7045'), false);
+  assert.equal(originAllowed('null', 'localhost:7045'), false);
+  /* DNS rebinding: a public name that resolves to this machine is not "the same host" */
+  assert.equal(originAllowed('http://evil.example', 'evil.example:7045'), false);
+  assert.equal(originAllowed('https://acme.fuuz.app', 'localhost:7045', ['https://acme.fuuz.app']), true);
+  assert.equal(originAllowed('https://evil.example', 'localhost:7045', ['*']), true);
+});
+
+test('a cross-site page cannot change the simulator, and gets no CORS grant', async () => {
+  const before = (await api('GET', '/api/device')).json.name;
+  const r = await fetch(base + '/api/device', { method: 'PUT', headers: { 'content-type': 'text/plain', origin: 'https://evil.example' }, body: JSON.stringify({ name: 'PWNED' }) });
+  assert.equal(r.status, 403);
+  assert.equal(r.headers.get('access-control-allow-origin'), null);
+  assert.equal((await api('GET', '/api/device')).json.name, before);
+  const pre = await fetch(base + '/api/faults', { method: 'OPTIONS', headers: { origin: 'https://evil.example' } });
+  assert.equal(pre.status, 403);
+  const ok = await fetch(base + '/api/device', { headers: { origin: 'http://127.0.0.1:8099' } });
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'http://127.0.0.1:8099');
+});

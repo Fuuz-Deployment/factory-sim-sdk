@@ -12,6 +12,8 @@ services:
     image: plant-sim/template:0.1.0
     hostname: template
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${TEMPLATE_PRESET:-example-device}
       DEVICE_NAME: ${TEMPLATE_DEVICE_NAME:-}
       ADVERTISE_HOST: ${TEMPLATE_ADVERTISE_HOST:-localhost}

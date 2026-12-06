@@ -1,8 +1,18 @@
 # Control API (every simulator)
 
 Served by `@plant-sim/sim-core` on the app's UI port (container `8080`), next to the config UI.
-JSON in and out, open CORS, no auth (private network). Errors: `{ error, details? }` with 400
-(invalid, `details` lists `{ path, message }`), 403 (read-only), 404, 409 (exists / in use), 413.
+JSON in and out. Errors: `{ error, details? }` with 400
+(invalid, `details` lists `{ path, message }`), 401 (token), 403 (read-only, or origin), 404, 409 (exists / in use), 413.
+
+## Access
+| | |
+|---|---|
+| Browsers | A page may call the API only from the simulator's own host name, on any port: its config UI, or the sims portal reached by the same name (`localhost`, an IP address, a tailnet name such as `fuuz-sims` or `pc.tailXXXX.ts.net`, `*.local`, `*.lan`, `*.internal`). Any other origin gets no CORS grant, its writes are refused with 403 `code: 'origin'`, and its WebSocket is closed. Public DNS names do not count as "the same host" (DNS rebinding). |
+| `SIM_ALLOWED_ORIGINS` | Comma list of extra origins, e.g. `https://acme.fuuz.app,http://bench-pc:8099`. `*` allows any origin, as before. |
+| `SIM_API_TOKEN` | When set, every write (POST, PUT, DELETE under `/api/`) needs the token in `x-sim-token: <token>` or `Authorization: Bearer <token>`, else 401 `code: 'token'`. Reads and `/ws` stay open. `/api/meta` reports `tokenRequired`. The config UI and the portal ask for it once and keep it in the browser. |
+| No `Origin` header | The Fuuz gateway, flows, `curl` and scripts send none, so they are unaffected unless `SIM_API_TOKEN` is set. |
+
+Device protocols (OPC UA, Modbus, the AMR fleet REST, SAP SOAP and so on) are not covered: they behave like the equipment they simulate.
 
 ## Device
 | | |

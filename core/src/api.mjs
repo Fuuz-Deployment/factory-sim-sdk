@@ -2,10 +2,17 @@
  * api.mjs — the control API, the live WebSocket and the config UI, on one HTTP port.
  *
  * REST under /api (sims/core/API.md), WebSocket at /ws, and the built UI (sims/ui/dist) for every
- * other path. Plain node:http, JSON, open CORS, no auth: a simulator on a private network.
+ * other path. Plain node:http, JSON.
+ *
+ * Access (apiSecurity below): browsers may call the API only from the simulator's own host name (its UI, the sims
+ * portal on the same machine or tailnet name) or from origins in SIM_ALLOWED_ORIGINS. A page anywhere else can no
+ * longer change a simulator: a write that carries a foreign Origin is refused, and CORS is not granted to it.
+ * Clients that send no Origin (the Fuuz gateway, flows, curl, scripts) are not affected, unless SIM_API_TOKEN is set:
+ * then every write needs the token (x-sim-token header, or Authorization: Bearer). Reads stay open.
  * Errors are { error, details? } with 400 / 403 / 404 / 409.
  */
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,13 +25,40 @@ import { LIMIT_TYPES } from './alarms.mjs';
 import { STEP_ACTIONS } from './scenarios.mjs';
 import { tagsToCsv, csvToTags } from './config.mjs';
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS' };
+const CORS_BASE = { 'access-control-allow-headers': 'content-type, x-sim-token, authorization', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS', vary: 'Origin' };
+
+/*
+ * apiSecurity(env): { origins: [allowed origins, or '*'], token: string | null }
+ *   SIM_ALLOWED_ORIGINS  comma list of extra origins allowed to call the API from a browser, e.g.
+ *                        https://acme.fuuz.app,http://pc-name:8099 . '*' allows any origin (the old, open behaviour).
+ *   SIM_API_TOKEN        when set, writes (POST, PUT, DELETE) need it in x-sim-token or Authorization: Bearer <token>.
+ */
+export function apiSecurity(env = process.env) {
+  const origins = (env.SIM_ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+  return { origins, token: env.SIM_API_TOKEN || null };
+}
+
+/* is a browser page at `origin` allowed to call this API, reached under the Host header `host`? */
+export function originAllowed(origin, host, origins = []) {
+  if (!origin) { return true; }                          // not a browser cross-origin call
+  if (origins.includes('*') || origins.includes(origin)) { return true; }
+  let o;
+  try { o = new URL(origin); } catch { return false; }   // includes Origin: null (sandboxed frames, file://)
+  const h = String(host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  /* the same machine name, any port (the UI itself, the sims portal). Only for names that cannot be a public site
+     pointed at this machine (DNS rebinding): localhost, IP literals, single-label and private-suffix names. */
+  return o.hostname.replace(/^\[|\]$/g, '').toLowerCase() === h && privateHost(h);
+}
+export const privateHost = h => h === 'localhost' || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || /\.(local|lan|internal|home\.arpa|ts\.net|localhost)$/.test(h);
+
+const tokenOf = req => req.headers['x-sim-token'] || (/^Bearer\s+(.+)$/i.exec(req.headers.authorization || '') || [])[1] || null;
+const sameSecret = (a, b) => typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.map': 'application/json' };
 
 function send(res, code, obj, type = 'application/json', extra = {}) {
   if (res.headersSent) { return; }
   const body = type === 'application/json' && typeof obj !== 'string' ? JSON.stringify(obj) : obj;
-  res.writeHead(code, { 'content-type': type + (type.startsWith('text/') || type === 'application/json' ? '; charset=utf-8' : ''), 'cache-control': 'no-store', ...CORS, ...extra });
+  res.writeHead(code, { 'content-type': type + (type.startsWith('text/') || type === 'application/json' ? '; charset=utf-8' : ''), 'cache-control': 'no-store', ...(res.cors || {}), ...extra });
   res.end(body);
 }
 
@@ -89,12 +123,13 @@ async function probeGateway(url, ms = 2500) {
 }
 
 /*
- * createApi(sim, { meta, presets, uiDir, fuuz })
+ * createApi(sim, { meta, presets, uiDir, fuuz, security })
+ *   security: apiSecurity() by default (SIM_ALLOWED_ORIGINS, SIM_API_TOKEN)
  *   meta:    { addressFields, identityFields, endpoints: (sim) => [{ label, url }], notes }
  *   presets: { list(): [{ id, title, description }], load(id): config }
  *   routes:  optional (route, sim) => void, to add the app's own /api/... routes
  */
-export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, fuuz = null, routes: appRoutes = null } = {}) {
+export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, fuuz = null, routes: appRoutes = null, security = apiSecurity() } = {}) {
   const routes = [];
   const route = (method, pattern, fn) => {
     const keys = [];
@@ -117,7 +152,9 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null,
     /* the "all simulators" landing page; empty = the UI works it out (sims/portal: :8099 locally, port 80 on the tailnet) */
     portalUrl: process.env.SIM_PORTAL_URL || null,
-    host: hostInfo()
+    host: hostInfo(),
+    /* the UI asks for the token when a write is refused; it never learns it from here */
+    tokenRequired: !!security.token
   });
 
   route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));
@@ -215,7 +252,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
         return send(res, 404, { error: 'not found' });
       }
       const type = MIME[path.extname(file)] || 'application/octet-stream';
-      res.writeHead(200, { 'content-type': type, 'cache-control': rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', ...CORS });
+      res.writeHead(200, { 'content-type': type, 'cache-control': rel.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
       res.end(buf);
     });
   };
@@ -223,7 +260,15 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
   const server = http.createServer(async (req, res) => {
     let url;
     try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: 'bad request' }); }
-    if (req.method === 'OPTIONS') { return send(res, 204, ''); }
+    const origin = req.headers.origin;
+    const allowed = originAllowed(origin, req.headers.host, security.origins);
+    if (origin && allowed) { res.cors = { ...CORS_BASE, 'access-control-allow-origin': origin }; }
+    if (req.method === 'OPTIONS') { return allowed ? send(res, 204, '') : send(res, 403, { error: 'origin not allowed', code: 'origin' }); }
+    const write = !['GET', 'HEAD'].includes(req.method);
+    if (write && !allowed) { return send(res, 403, { error: `origin ${origin} may not change this simulator (SIM_ALLOWED_ORIGINS)`, code: 'origin' }); }
+    if (write && security.token && url.pathname.startsWith('/api/') && !sameSecret(tokenOf(req), security.token)) {
+      return send(res, 401, { error: 'this simulator needs its API token for changes (SIM_API_TOKEN)', code: 'token' });
+    }
     if (!url.pathname.startsWith('/api/')) {
       if (req.method === 'GET' || req.method === 'HEAD') { return serveStatic(req, res, url); }
       return send(res, 404, { error: 'not found' });
@@ -248,7 +293,10 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
   /* ── live WebSocket ── */
   const wss = new WebSocketServer({ noServer: true });
   server.on('upgrade', (req, sock, head) => {
-    if (new URL(req.url, 'http://x').pathname !== '/ws') { sock.destroy(); return; }
+    let p = null;
+    try { p = new URL(req.url, 'http://x').pathname; } catch { /* bad url */ }
+    /* a page on another site could otherwise read the live feed through a visitor's browser */
+    if (p !== '/ws' || !originAllowed(req.headers.origin, req.headers.host, security.origins)) { sock.destroy(); return; }
     wss.handleUpgrade(req, sock, head, ws => wss.emit('connection', ws, req));
   });
   const broadcast = msg => { const s = JSON.stringify(msg); for (const c of wss.clients) { if (c.readyState === 1 && c.bufferedAmount < 4e6) { c.send(s); } } };

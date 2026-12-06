@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import { api } from '../lib/live.js';
+import { api, authHeaders } from '../lib/live.js';
 import { useConfirm, Btn as KitBtn, Pill } from '../components.jsx';
 import { DenseTable } from '../kit/tables/DenseTable';
 import { ViewStyles, LedRow, Rj45, Display, Screw, Vents, fix } from './parts.jsx';
@@ -287,7 +287,7 @@ function Console({ onDone }) {
     setBusy(true);
     try {
       const parameters = JSON.parse(text || '{}');
-      const r = await fetch('/api/ecc/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ functionName: fn, parameters, commit: def?.write && commit }) });
+      const r = await fetch('/api/ecc/call', { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() }, body: JSON.stringify({ functionName: fn, parameters, commit: def?.write && commit }) });
       setOut(await r.json());
       onDone?.();
     } catch (e) { setOut({ error: { message: e.message } }); } finally { setBusy(false); }
