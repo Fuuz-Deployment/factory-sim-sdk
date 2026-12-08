@@ -33,7 +33,7 @@ import { Simulator } from './engine.mjs';
 import { createApi, fuuzSetup, apiSecurity } from './api.mjs';
 
 export { Simulator } from './engine.mjs';
-export { createApi, fuuzSetup, apiSecurity, originAllowed } from './api.mjs';
+export { createApi, fuuzSetup, apiSecurity, originAllowed, accessCheck, sameSecret } from './api.mjs';
 export { DATA_TYPES, coerce, coerceScalar, jsonValue, isNumericType } from './types.mjs';
 export { GENERATOR_TYPES, makeGenerator } from './generators.mjs';
 export { TAG_FAULTS, DEVICE_FAULTS } from './faults.mjs';
