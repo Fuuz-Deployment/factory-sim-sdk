@@ -130,6 +130,9 @@ export async function startSim(opts) {
   const shutdown = async () => { sim.stop(); await api.close(); store.saveNow(sim.exportConfig()); };
   if (opts.handleSignals !== false) {
     for (const s of ['SIGINT', 'SIGTERM']) { process.once(s, () => { shutdown().finally(() => process.exit(0)); }); }
+    /* backstop: a bug in one connection's handler is logged, and the simulator keeps serving the others */
+    process.on('uncaughtException', e => console.error(`[${sim.app.id}] uncaught: ` + (e?.stack || e)));
+    process.on('unhandledRejection', e => console.error(`[${sim.app.id}] unhandled rejection: ` + (e?.stack || e)));
   }
   return { sim, api, port: actual, store, presets, shutdown };
 }
