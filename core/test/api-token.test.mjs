@@ -33,3 +33,9 @@ test('writes need the token; reads do not; meta says a token is required', async
   assert.equal((await put({ 'x-sim-token': 's3cret-token' })).status, 200);
   assert.equal((await put({ authorization: 'Bearer s3cret-token' })).status, 200);
 });
+
+test('a token header of the right length but another byte length is refused, and the simulator keeps running', async () => {
+  /* 12 characters like the real token, 13 bytes as UTF-8: the old compare threw here and ended the process */
+  assert.equal((await put({ 'x-sim-token': 's3cret-tokeé' })).status, 401);
+  assert.equal((await put({ 'x-sim-token': 's3cret-token' })).status, 200);
+});

@@ -51,8 +51,25 @@ export function originAllowed(origin, host, origins = []) {
 }
 export const privateHost = h => h === 'localhost' || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || /\.(local|lan|internal|home\.arpa|ts\.net|localhost)$/.test(h);
 
+/*
+ * accessCheck(req, security): the same rules as this API, for an app's own HTTP listener (coil-line's control port).
+ * → { origin, allowed, deny }: deny is null, or [status, body] for a write from a foreign origin or without the token.
+ */
+export function accessCheck(req, security = apiSecurity()) {
+  const origin = req.headers.origin;
+  const allowed = originAllowed(origin, req.headers.host, security.origins);
+  const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  let deny = null;
+  if (write && !allowed) { deny = [403, { error: `origin ${origin} may not change this simulator (SIM_ALLOWED_ORIGINS)`, code: 'origin' }]; }
+  else if (write && security.token && !sameSecret(tokenOf(req), security.token)) { deny = [401, { error: 'this simulator needs its API token for changes (SIM_API_TOKEN)', code: 'token' }]; }
+  return { origin, allowed, deny };
+}
+
 const tokenOf = req => req.headers['x-sim-token'] || (/^Bearer\s+(.+)$/i.exec(req.headers.authorization || '') || [])[1] || null;
-const sameSecret = (a, b) => typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/* constant-time compare of two secrets. Hashing first gives timingSafeEqual equal-length inputs whatever the caller
+   sent: comparing the raw strings threw on a header of the right character count but another byte length. */
+const digest = v => crypto.createHash('sha256').update(String(v)).digest();
+export const sameSecret = (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.timingSafeEqual(digest(a), digest(b));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.map': 'application/json' };
 
 function send(res, code, obj, type = 'application/json', extra = {}) {
@@ -257,7 +274,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     });
   };
 
-  const server = http.createServer(async (req, res) => {
+  const handle = async (req, res) => {
     let url;
     try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: 'bad request' }); }
     const origin = req.headers.origin;
@@ -288,6 +305,10 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
       }
     }
     return send(res, 404, { error: 'no route ' + req.method + ' ' + url.pathname });
+  };
+  /* nothing a request does may end the process: an error outside a route's own try answers 500 */
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch(e => { try { send(res, 500, { error: e?.message || 'internal error' }); } catch { res.destroy(); } });
   });
 
   /* ── live WebSocket ── */
