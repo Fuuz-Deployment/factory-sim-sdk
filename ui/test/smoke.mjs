@@ -15,16 +15,18 @@ const base = `http://127.0.0.1:${ctx.port}`;
 try {
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /<div id="root">/, 'index.html served');
-  const js = html.match(/src="(\/assets\/index-[^"]+\.js)"/)?.[1];
-  const css = html.match(/href="(\/assets\/index-[^"]+\.css)"/)?.[1];
-  assert.ok(js && css, 'bundle referenced');
+  /* relative paths (vite base './'): the same page works at / and under a proxy's prefix (the launch panel's /probe/<port>/) */
+  const js = html.match(/src="\.(\/assets\/index-[^"]+\.js)"/)?.[1];
+  const css = html.match(/href="\.(\/assets\/index-[^"]+\.css)"/)?.[1];
+  assert.ok(js && css, 'bundle referenced, relative to the page');
+  assert.doesNotMatch(html, /(src|href)="\//, 'no root-absolute asset path');
   const r = await fetch(base + js);
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-type'), /javascript/);
   const cssText = await (await fetch(base + css)).text();
-  const font = cssText.match(/url\((\/assets\/[^)]+\.woff2)\)/)?.[1];
-  assert.ok(font, 'fonts bundled');
-  assert.equal((await fetch(base + font)).status, 200);
+  const font = cssText.match(/url\(\.\/([^)]+\.woff2)\)/)?.[1];
+  assert.ok(font, 'fonts bundled, relative to the stylesheet');
+  assert.equal((await fetch(`${base}/assets/${font}`)).status, 200);
   assert.equal((await fetch(base + '/fuuz.svg')).status, 200);
   /* deep links fall back to index.html */
   assert.match(await (await fetch(base + '/tags')).text(), /<div id="root">/);
