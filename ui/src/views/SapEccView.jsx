@@ -150,7 +150,7 @@ function Orders({ tick }) {
         { k: 'ops', t: 'Ops done', num: true, f: r => `${r.opsDone}/${r.ops}` }, { k: 'START_DATE', t: 'Start', f: r => dt(r.START_DATE) }, { k: 'FINISH_DATE', t: 'Finish', f: r => dt(r.FINISH_DATE) }, { k: 'status', t: 'System status', f: r => <Status list={r.status} /> }
       ]} />
       {detail && (
-        <Box sx={{ mt: 2, p: 1.5, border: '1px solid var(--mes-border, #ddd)', borderRadius: 1 }}>
+        <Box sx={{ mt: 2, p: 1.5, border: '1px solid var(--mes-divider)', borderRadius: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Box sx={{ fontWeight: 700, fontFamily: MONO }}>{strip(detail.header.ORDER_NUMBER)}</Box>
             <Box>{detail.header.MATERIAL_TEXT} · {qty(detail.header.TARGET_QUANTITY)} {detail.header.UNIT}</Box>
@@ -304,7 +304,7 @@ function Console({ onDone }) {
         <textarea value={text} onChange={e => setText(e.target.value)} spellCheck={false} style={{ width: '100%', minHeight: 260, font: `12.5px ${MONO}`, padding: 8, boxSizing: 'border-box' }} />
         {def && <Box sx={{ fontSize: 12, mt: 1 }}>{def.parameters.map(p => <Box key={p.name} sx={{ fontFamily: MONO }}>{p.direction.replace('RFC_', '').padEnd(9)} {p.name} <span style={{ color: 'var(--mes-text-secondary)' }}>{p.type}{p.optional ? ' (optional)' : ''}</span></Box>)}</Box>}
       </Box>
-      <Box component="pre" sx={{ m: 0, p: 1, fontFamily: MONO, fontSize: 12, bgcolor: 'var(--mes-bg-subtle, #f6f7f9)', borderRadius: 1, overflow: 'auto', maxHeight: 560 }}>{out ? JSON.stringify(out, null, 2) : 'The node-rfc style result appears here.'}</Box>
+      <Box component="pre" sx={{ m: 0, p: 1, fontFamily: MONO, fontSize: 12, bgcolor: 'action.hover', color: 'text.primary', borderRadius: 1, overflow: 'auto', maxHeight: 560, minHeight: 120, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{out ? JSON.stringify(out, null, 2) : 'The node-rfc style result appears here.'}</Box>
     </Box>
   );
 }
@@ -320,7 +320,7 @@ export default function SapEccView({ s }) {
   return (
     <Box>
       <Server s={s} sum={sum} />
-      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', borderBottom: '1px solid var(--mes-border, #ddd)', mt: 1, mb: 1.5, alignItems: 'flex-end' }}>
+      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', borderBottom: '1px solid var(--mes-divider)', mt: 1, mb: 1.5, alignItems: 'flex-end' }}>
         {TABS.map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} style={{ font: '500 13px Roboto, sans-serif', padding: '7px 12px', border: 'none', borderBottom: tab === id ? '2px solid var(--mes-primary, #2563eb)' : '2px solid transparent', background: 'none', cursor: 'pointer', color: tab === id ? 'var(--mes-primary, #2563eb)' : 'inherit' }}>{label}</button>
         ))}

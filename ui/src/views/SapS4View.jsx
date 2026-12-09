@@ -189,7 +189,7 @@ function Orders({ tick }) {
         { k: 'status', t: 'System status', f: r => <Status list={r.status} /> }
       ]} />
       {d && (
-        <Box sx={{ mt: 2, p: 1.5, border: '1px solid var(--mes-border, #ddd)', borderRadius: 1 }}>
+        <Box sx={{ mt: 2, p: 1.5, border: '1px solid var(--mes-divider)', borderRadius: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Box sx={{ fontWeight: 700, fontFamily: MONO }}>{d.header.ManufacturingOrder}</Box>
             <Box>{d.header.MaterialText} · {qty(d.header.TotalQuantity)} {d.header.ProductionUnit} · receipt to SLoc {d.header.StorageLocation}</Box>
@@ -363,7 +363,7 @@ export default function SapS4View({ s }) {
   return (
     <Box>
       <Server s={s} sum={sum} ewm={ewm} />
-      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', borderBottom: '1px solid var(--mes-border, #ddd)', mt: 1, mb: 1.5, alignItems: 'flex-end' }}>
+      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', borderBottom: '1px solid var(--mes-divider)', mt: 1, mb: 1.5, alignItems: 'flex-end' }}>
         {TABS.map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} style={{ font: '500 13px Roboto, sans-serif', padding: '7px 12px', border: 'none', borderBottom: tab === id ? '2px solid var(--mes-primary, #2563eb)' : '2px solid transparent', background: 'none', cursor: 'pointer', color: tab === id ? 'var(--mes-primary, #2563eb)' : 'inherit' }}>{label}</button>
         ))}
