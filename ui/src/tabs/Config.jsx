@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { api } from '../lib/live.js';
+import { api, BASE } from '../lib/live.js';
 import { byHost } from '../lib/gateway.js';
 import { DenseTable } from '../kit/tables/DenseTable';
 import { Btn, Card, CardGrid, CopyButton, Errors, MONO, PageHead, Pill, SelectIn, download, useAction, useConfirm, isEnterprise } from '../components.jsx';
@@ -91,13 +91,13 @@ export default function Config({ state, refresh, notify, onError }) {
               ['Platform', `${host.platform || '—'} · Node ${host.node || '—'}`]
             ]} />
           ) : (
-            <Typography variant="body2" color="text.secondary">This simulator's core does not report its host yet (rebuild its image to update it). Its UI is at {location.origin}.</Typography>
+            <Typography variant="body2" color="text.secondary">This simulator's core does not report its host yet (rebuild its image to update it). Its UI is at {location.origin + BASE + '/'}.</Typography>
           )}
         </Card>
 
         <Card title="Endpoints" hint="What clients connect to.">
           <Facts rows={[
-            ['Config UI', <Copyable text={location.origin} />],
+            ['Config UI', <Copyable text={location.origin + BASE + '/'} />],
             ...endpoints.map(e => [e.label, <Copyable text={e.url} />]),
             !endpoints.length && ['Protocol', <Typography variant="body2" color="text.secondary" component="span">This app does not list endpoints.</Typography>]
           ]} />

@@ -10,7 +10,13 @@ import { useEffect, useReducer, useRef } from 'react';
 
 /* SIM_API_TOKEN: a simulator started with it refuses writes without the token. The UI asks once and keeps it in
    this browser (per simulator address); a refused token is asked for again. */
-const TOKEN_KEY = 'simApiToken:' + (typeof location !== 'undefined' ? location.host : '');
+/* Where this page is served from: '' when the simulator serves it on its own port, or the path prefix a proxy put it under
+   (the launch panel's /probe/<port>/, so every simulator's page is reachable through the panel's one port). The UI is
+   built with relative asset paths (vite base './'); its API and WebSocket calls go through url() and wsUrl(). */
+export const BASE = typeof location !== 'undefined' ? location.pathname.replace(/[^/]*$/, '').replace(/\/$/, '') : '';
+export const url = p => (typeof p === 'string' && p.startsWith('/') ? BASE + p : p);
+export const wsUrl = p => `${typeof location !== 'undefined' && location.protocol === 'https:' ? 'wss' : 'ws'}://${typeof location !== 'undefined' ? location.host : 'localhost'}${url(p)}`;
+const TOKEN_KEY = 'simApiToken:' + (typeof location !== 'undefined' ? location.host + BASE : '');
 export const authHeaders = () => { try { const t = localStorage.getItem(TOKEN_KEY); return t ? { 'x-sim-token': t } : {}; } catch { return {}; } };
 function askToken(again) {
   if (typeof window === 'undefined' || typeof window.prompt !== 'function') { return false; }
@@ -21,7 +27,7 @@ function askToken(again) {
 }
 
 export async function api(method, path, body, type = 'application/json', retried = false) {
-  const r = await fetch(path, {
+  const r = await fetch(url(path), {
     method,
     headers: { ...(body !== undefined ? { 'content-type': type } : {}), ...(method === 'GET' ? {} : authHeaders()) },
     body: body === undefined ? undefined : (type === 'application/json' ? JSON.stringify(body) : body)
@@ -100,8 +106,7 @@ export function useLive() {
       historyRef.current.set(id, h);
     };
     const connect = () => {
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws = new WebSocket(wsUrl('/ws'));
       ws.onopen = () => dispatch({ type: 'connected', value: true });
       ws.onclose = () => { dispatch({ type: 'connected', value: false }); if (!stop) { retry = setTimeout(connect, 1500); } };
       ws.onmessage = ev => {

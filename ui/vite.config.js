@@ -20,5 +20,8 @@ export default defineConfig({
       '/ws': { target: target.replace(/^http/, 'ws'), ws: true }
     }
   },
+  /* relative asset paths: the same build is served at a simulator's own / and under a proxy's path (the launch panel's
+     /probe/<port>/); the API and WebSocket calls follow the page's path too (src/lib/live.js url(), wsUrl()) */
+  base: './',
   build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 700 }
 });

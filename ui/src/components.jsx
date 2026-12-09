@@ -18,6 +18,7 @@ import { EmptyState, ProgressBar, InlineStatus } from './kit/components/Feedback
 import { CopyButton, RelativeTime } from './kit/components/Data';
 import { ConfirmDialog, PendingButton, ConfirmProvider, FormDialog, useConfirm } from './kit/components/Dialogs';
 import { SplitPane } from './kit/components/Panels';
+import { url } from './lib/live.js';
 import { Icon } from './kit/components/icons';
 
 /*
@@ -235,7 +236,7 @@ export function parseLoose(s) {
   return s;
 }
 
-export function download(url) { const a = document.createElement('a'); a.href = url; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
+export function download(href) { const a = document.createElement('a'); a.href = url(href); a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
 
 export function useTick(ms = 1000) { const [, set] = useState(0); useEffect(() => { const t = setInterval(() => set(x => x + 1), ms); return () => clearInterval(t); }, [ms]); }
 

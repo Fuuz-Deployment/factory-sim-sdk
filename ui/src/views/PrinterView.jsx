@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
-import { api } from '../lib/live.js';
+import { api, url } from '../lib/live.js';
 import { Btn, Pill } from '../components.jsx';
 import { ViewStyles, RealDefs, Led, StackLight, Rj45, Screw, Vents, Display, fix } from './parts.jsx';
 import { Btn as Key } from './panel.jsx';
@@ -65,7 +65,7 @@ function Printer({ s, hmi, latest }) {
         {latest && !paperOut && (
           <g key={latest.id} className="zp-out">
             <rect x={lx - 1} y={295} width={w + 2} height={h + 2} fill="#fff" stroke="#c8c8c8" />
-            <image href={`/api/labels/${latest.id}.svg`} x={lx} y={296} width={w} height={h} preserveAspectRatio="xMidYMin meet" />
+            <image href={url(`/api/labels/${latest.id}.svg`)} x={lx} y={296} width={w} height={h} preserveAspectRatio="xMidYMin meet" />
           </g>
         )}
       </g>
@@ -166,7 +166,7 @@ export default function PrinterView({ s, hmi }) {
           {labels.map(l => (
             <Box key={l.id} role="button" tabIndex={0} onClick={() => setSel(l.id)} onKeyDown={e => { if (e.key === 'Enter') { setSel(l.id); } }}
               sx={{ display: 'flex', gap: 1.25, p: 1, cursor: 'pointer', borderBottom: '1px solid var(--mes-border-default, #eef2f6)', bgcolor: sel?.id === l.id ? 'action.selected' : 'transparent', '&:hover': { bgcolor: 'action.hover' } }}>
-              <Box component="img" src={`/api/labels/${l.id}.svg`} alt={`label ${l.id}`} loading="lazy" sx={{ width: 64, height: 64, objectFit: 'contain', bgcolor: '#fff', border: '1px solid #ddd', flex: 'none' }} />
+              <Box component="img" src={url(`/api/labels/${l.id}.svg`)} alt={`label ${l.id}`} loading="lazy" sx={{ width: 64, height: 64, objectFit: 'contain', bgcolor: '#fff', border: '1px solid #ddd', flex: 'none' }} />
               <Box sx={{ minWidth: 0, fontSize: 12 }}>
                 <Box sx={{ fontWeight: 600 }}>#{l.id}{l.quantity > 1 ? ` × ${l.quantity}` : ''} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 400 }}>{ago(l.printedAt)}</Box></Box>
                 <Box sx={{ color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(l.data || []).slice(0, 3).join(' · ')}</Box>
@@ -178,7 +178,7 @@ export default function PrinterView({ s, hmi }) {
         {sel && (
           <Box sx={{ minWidth: 0 }}>
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-              <Box component="img" src={`/api/labels/${sel.id}.svg`} alt={`label ${sel.id}`} sx={{ maxWidth: 420, width: '100%', maxHeight: 560, objectFit: 'contain', bgcolor: '#fff', border: '1px solid #ccc', boxShadow: 1 }} />
+              <Box component="img" src={url(`/api/labels/${sel.id}.svg`)} alt={`label ${sel.id}`} sx={{ maxWidth: 420, width: '100%', maxHeight: 560, objectFit: 'contain', bgcolor: '#fff', border: '1px solid #ccc', boxShadow: 1 }} />
               <Box sx={{ fontSize: 13, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.5, alignContent: 'start' }}>
                 {[['Label', `#${sel.id}`], ['Printed', sel.printedAt ? new Date(sel.printedAt).toLocaleString() : '—'], ['From', `${sel.client || '—'} (${sel.source})`], ['Copies (^PQ)', sel.quantity],
                   ['Size', `${sel.widthDots} x ${sel.heightDots} dots (${fix(sel.widthDots / sel.dpi, 2)} x ${fix(sel.heightDots / sel.dpi, 2)} in at ${sel.dpi} dpi)`], ['Fields', sel.fields]].map(([k, v]) => (

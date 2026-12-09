@@ -18,8 +18,8 @@ services:
       DEVICE_NAME: ${TEMPLATE_DEVICE_NAME:-}
       ADVERTISE_HOST: ${TEMPLATE_ADVERTISE_HOST:-localhost}
     ports:
-      - "${TEMPLATE_UI_PORT:-7090}:8080"        # config UI + control API
-      - "${TEMPLATE_PROTOCOL_PORT:-7091}:7000"  # the template protocol
+      - "${SIMS_BIND:-127.0.0.1}:${TEMPLATE_UI_PORT:-7090}:8080"        # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${TEMPLATE_PROTOCOL_PORT:-7091}:7000"  # the template protocol
     volumes: ["template-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.250 }

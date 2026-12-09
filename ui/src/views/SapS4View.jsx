@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
-import { api, authHeaders } from '../lib/live.js';
+import { api, authHeaders, url } from '../lib/live.js';
 import { useConfirm, Btn as KitBtn, Pill } from '../components.jsx';
 import { DenseTable } from '../kit/tables/DenseTable';
 import { ViewStyles, LedRow, Rj45, Display, Screw, Vents, fix } from './parts.jsx';
@@ -323,7 +323,7 @@ function Console({ onDone }) {
     setBusy(true);
     try {
       const body = text.trim() ? JSON.parse(text) : undefined;
-      const r = await fetch('/api/s4/call', { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() }, body: JSON.stringify({ method, path, body }) });
+      const r = await fetch(url('/api/s4/call'), { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() }, body: JSON.stringify({ method, path, body }) });
       setOut(await r.json());
       onDone?.();
     } catch (e) { setOut({ error: e.message }); } finally { setBusy(false); }
