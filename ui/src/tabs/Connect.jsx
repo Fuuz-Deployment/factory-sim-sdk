@@ -111,9 +111,11 @@ export default function Connect({ state }) {
           <Box sx={{ mb: 1 }}>Already paired it for another simulator? Tick this step and go on.</Box>
           <ol>
             <li>Open the gateway: {f.gatewayUrl ? <Link href={f.gatewayUrl} {...ext}>{f.gatewayUrl}</Link> : 'the gateway UI'}</li>
-            <li>Sign in with your Fuuz email and password, and enter your Fuuz domain{base ? <> <Copy text={base.replace(/^https?:\/\//, '')} /></> : ' (the address you open Fuuz at, e.g. acme.fuuz.app)'}. Your password goes to Fuuz only, never to this simulator.</li>
-            <li>Name the gateway exactly <Copy text={f.gatewayName} /> The package's devices look for this name.</li>
+            <li>Leave <b>Use API Key</b> off. Enter your Fuuz email and password, and your Fuuz domain{base ? <> <Copy text={base.replace(/^https?:\/\//, '')} /></> : ' (the address you open Fuuz at, e.g. acme.fuuz.app)'}, then click <b>Continue</b>. Your password goes to Fuuz only, never to this simulator.</li>
+            <li>On the next screen pick your <b>Tenant</b> from the list (type to filter it) and keep the suggested <b>New Gateway User Email</b>. Click <b>Create/Log in user</b>: Fuuz creates that user for the gateway and signs the gateway in with it.</li>
+            <li>The gateway opens on its <b>Devices</b> page, empty for now. Its <b>Setup</b> page shows your tenant and the ID <Copy text={f.gatewayName} />. There is no name to type: the gateway always pairs under that ID, the one the package's devices look for.</li>
           </ol>
+          <Box sx={{ mt: 1 }}>Use a tenant of your own. A tenant that already has a gateway with the ID {f.gatewayName} (a classmate's, or one you paired on another computer) is taken over by the new pairing: both gateways then claim the same devices.</Box>
         </Step>
 
         <Step n={4} title="Install the Fuuz package" status={steps.pkg} manual onToggle={v => tick('pkg', v)}>
