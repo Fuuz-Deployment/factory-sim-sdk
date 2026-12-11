@@ -52,6 +52,8 @@ export class Simulator extends EventEmitter {
     super();
     this.setMaxListeners(100);
     this.app = opts.app || { id: 'sim', title: 'Simulator', protocol: '', version: '0.0.0' };
+    /* an image built by the release workflow knows its release (SIM_VERSION); a dev run keeps the app's own */
+    if (process.env.SIM_VERSION) { this.app = { ...this.app, version: process.env.SIM_VERSION }; }
     this.opts = opts;
     this.clock = opts.clock || Date.now;
     this.clients = new Clients((e, d) => this.emit(e, d));

@@ -27,13 +27,21 @@ export function gatewayLink(clients = [], meta = null, now = Date.now()) {
       ? { tone: 'error', label: 'not connected', short: 'Gateway: none', detail: `${expected} has not connected to this simulator yet.`, gateways: [] }
       : { tone: 'offline', label: 'none connected', short: 'No gateway', detail: 'No Fuuz gateway is connected to this simulator.', gateways: [] };
   }
-  const last = Math.max(...gws.map(c => c.lastRequestAt || c.connectedAt || 0));
+  /* the gateway the installer set up (its host name holds the ID, e.g. fuuz-sims-gateway-gateway-1 for sims-gateway)
+     is the heartbeat; any other gateway polling this device (a second one on the same computer) is named apart */
+  const expected = meta?.fuuz?.gatewayName;
+  const ours = expected ? gws.filter(c => name(c).includes(expected)) : [];
+  const main = ours.length ? ours : gws;
+  const others = ours.length ? gws.filter(c => !ours.includes(c)) : [];
+  const last = Math.max(...main.map(c => c.lastRequestAt || c.connectedAt || 0));
   const quietS = Math.max(0, (now - last) / 1000);
-  const rate = gws.reduce((a, c) => a + (c.ratePerS || 0), 0);
+  const rate = main.reduce((a, c) => a + (c.ratePerS || 0), 0);
   const tone = quietS < 5 ? 'ok' : quietS < 30 ? 'warning' : 'error';
   const label = tone === 'ok' ? `polling ${rate.toFixed(rate < 10 ? 1 : 0)}/s` : `quiet ${Math.round(quietS)} s`;
-  const who = [...new Set(gws.map(name))].join(', ');
-  return { tone, label, short: tone === 'ok' ? `Gateway ${rate.toFixed(rate < 10 ? 1 : 0)}/s` : `Gateway quiet ${Math.round(quietS)} s`, detail: `${who}: last request ${quietS < 1 ? 'just now' : Math.round(quietS) + ' s ago'}, ${rate.toFixed(1)} requests/s`, gateways: gws, quietS, rate };
+  const names = list => [...new Set(list.map(name))].join(', ');
+  const who = ours.length ? expected : names(main);
+  const also = others.length ? `. Another gateway also polls this simulator: ${names(others)}` : '';
+  return { tone, label, short: tone === 'ok' ? `Gateway ${rate.toFixed(rate < 10 ? 1 : 0)}/s` : `Gateway quiet ${Math.round(quietS)} s`, detail: `${who}: last request ${quietS < 1 ? 'just now' : Math.round(quietS) + ' s ago'}, ${rate.toFixed(1)} requests/s${also}`, gateways: gws, others, quietS, rate };
 }
 
 /* clients grouped by host and protocol (one gateway often holds several sessions): [{ key, first, sessions, rate, lastRequestAt, gateway }] */

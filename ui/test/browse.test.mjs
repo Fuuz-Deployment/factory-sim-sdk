@@ -43,4 +43,11 @@ test('gateway heartbeat states', () => {
   assert.equal(gatewayLink(gw(60), null, now).tone, 'error');
   assert.match(gatewayLink(gw(1), null, now).detail, /^fuuz-sim-enip-logix-gateway-1: /);
   assert.equal(gatewayLink([{ gateway: false, lastRequestAt: now }], null, now).tone, 'offline');
+  /* the installer's gateway is the heartbeat; another gateway polling the same device is named apart */
+  const two = [{ gateway: true, host: 'fuuz-sims-gateway-gateway-1.plant-floor', lastRequestAt: now - 60000, ratePerS: 0 },
+    { gateway: true, host: 'sandbox-gw-gateway-1.plant-floor', lastRequestAt: now, ratePerS: 2 }];
+  const l = gatewayLink(two, { fuuz: { gatewayName: 'sims-gateway' } }, now);
+  assert.equal(l.tone, 'error');
+  assert.match(l.detail, /^sims-gateway: last request 60 s ago, 0\.0 requests\/s\. Another gateway also polls this simulator: sandbox-gw-gateway-1$/);
+  assert.equal(gatewayLink(two, null, now).tone, 'ok');
 });

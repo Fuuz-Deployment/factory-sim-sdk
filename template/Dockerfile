@@ -12,6 +12,9 @@ RUN npm ci --no-audit --no-fund \
  && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:22-alpine
+# the release this image belongs to (the release workflow passes it); the page header shows it
+ARG SIM_VERSION=
+ENV SIM_VERSION=${SIM_VERSION}
 ENV NODE_ENV=production \
     UI_PORT=8080 \
     PROTOCOL_PORT=7000 \
