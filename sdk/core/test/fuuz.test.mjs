@@ -7,7 +7,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { startSim, fuuzSetup } from '../src/index.mjs';
 
-const appDir = new URL('../../apps/_template/', import.meta.url);
+const appDir = new URL('../../../template/', import.meta.url);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'simfuuz-'));
 const ctxs = [];
 after(async () => { for (const c of ctxs) { await c.shutdown(); } fs.rmSync(tmp, { recursive: true, force: true }); });

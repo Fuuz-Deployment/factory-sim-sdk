@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Fuuz-Platform/fuuz-plant-sim/sims/install/sim.schema.json",
+  "$id": "https://github.com/Fuuz-Deployment/factory-sim-sdk/sdk/sim.schema.json",
   "title": "Simulator descriptor (apps/<sim>/install/sim.json)",
   "description": "What the installers and the launch panel need to know about one simulator, next to its install compose (apps/<sim>/install/docker-compose.yml, which names its image). build.mjs gathers every descriptor into the release's catalog.json and sims.txt, so a new simulator in a release installs with the installers and the panel that are already out there.",
   "type": "object",

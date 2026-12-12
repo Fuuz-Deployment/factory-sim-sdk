@@ -1,9 +1,9 @@
 /*
- * @plant-sim/sim-core — the shared engine every equipment simulator is built on.
+ * @fuuz-sims/sdk — the shared engine every equipment simulator is built on.
  *
  * An app's src/main.mjs:
  *
- *   import { startSim } from '@plant-sim/sim-core';
+ *   import { startSim } from '@fuuz-sims/sdk';
  *   import { startServer } from './server/index.mjs';
  *
  *   const { sim } = await startSim({

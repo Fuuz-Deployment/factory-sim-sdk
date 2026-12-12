@@ -1,0 +1,35 @@
+# Releases the SDK when a vX.Y.Z tag is pushed: tests, then attaches fuuz-sims-sdk-X.Y.Z.tgz (with the built config UI)
+# to the GitHub release. Simulators depend on that file:
+#   "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/vX.Y.Z/fuuz-sims-sdk-X.Y.Z.tgz"
+# It also moves the major tag (v1) to this commit, which is what simulators' workflows call sim.yml at.
+name: release
+on:
+  push: { tags: ['v*.*.*'] }
+permissions: { contents: write }
+concurrency: { group: release, cancel-in-progress: false }
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: The tag matches sdk/package.json
+        run: |
+          v="$(node -p "require('./sdk/package.json').version")"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but sdk/package.json says $v"; exit 1; }
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: mkdir -p dist && npm pack -w @fuuz-sims/sdk --pack-destination dist
+      - name: Publish the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.tgz --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.tgz --title "$GITHUB_REF_NAME" --generate-notes --latest
+          fi
+      - name: Move the major tag
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag -f "$major" "$GITHUB_SHA" && git push -f origin "refs/tags/$major"

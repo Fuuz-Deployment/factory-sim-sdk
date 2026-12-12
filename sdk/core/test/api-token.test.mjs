@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startSim } from '../src/index.mjs';
 
-const appDir = fileURLToPath(new URL('../../apps/_template/', import.meta.url));
+const appDir = fileURLToPath(new URL('../../../template/', import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-token-'));
 let ctx, base;
 

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "template",
+  "title": "Example device (template)",
+  "ui": 7090,
+  "ports": [7090, 7091],
+  "short": "Template",
+  "needs": [],
+  "bundles": []
+}

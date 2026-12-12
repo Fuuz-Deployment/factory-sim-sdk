@@ -1,18 +1,16 @@
-# Template app. Runs alone:   docker compose -f apps/_template/docker-compose.yml up -d --build   (from sims/)
-# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+# Runs this simulator from source, for development:   docker compose up -d --build
+# (The installer uses install/docker-compose.yml instead, with the released image.)
 #
-# Every app's compose file declares the same `plant-floor` network (identical definitions merge
-# when the root compose includes them). Each device gets a static IP and listens on its REAL
-# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+# Each device gets a static IP on the shared plant-floor network and listens on its REAL protocol port there, like a
+# machine on an OT subnet; host ports are only for tools on this computer.
 
 services:
   template:
-    profiles: ["template"]
-    build: { context: ../.., dockerfile: apps/_template/Dockerfile }
-    image: plant-sim/template:0.1.0
+    build: .
+    image: plant-sim-template:dev
     hostname: template
     environment:
-      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # sdk/core/API.md § Access
       SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${TEMPLATE_PRESET:-example-device}
       DEVICE_NAME: ${TEMPLATE_DEVICE_NAME:-}

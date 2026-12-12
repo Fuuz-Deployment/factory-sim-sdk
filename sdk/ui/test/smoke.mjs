@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../../apps/_template/src/main.mjs';
+import { main } from '../../../template/src/main.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-smoke-'));
 const ctx = await main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: 0 });

@@ -7,7 +7,7 @@ import path from 'node:path';
 import WebSocket from 'ws';
 import { startSim } from '../src/index.mjs';
 
-const appDir = new URL('../../apps/_template/', import.meta.url);
+const appDir = new URL('../../../template/', import.meta.url);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'simcore-'));
 const stateFile = path.join(tmp, 'config.json');
 let ctx, base;

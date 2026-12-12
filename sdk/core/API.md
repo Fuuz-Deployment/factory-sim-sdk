@@ -1,6 +1,6 @@
 # Control API (every simulator)
 
-Served by `@plant-sim/sim-core` on the app's UI port (container `8080`), next to the config UI.
+Served by `@fuuz-sims/sdk` on the app's UI port (container `8080`), next to the config UI.
 JSON in and out. Errors: `{ error, details? }` with 400
 (invalid, `details` lists `{ path, message }`), 401 (token), 403 (read-only, or origin), 404, 409 (exists / in use), 413.
 

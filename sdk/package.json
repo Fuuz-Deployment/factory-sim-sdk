@@ -1,0 +1,51 @@
+{
+  "name": "@fuuz-sims/sdk",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Shared engine and config UI for the Factory Simulation Suite equipment simulators: tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence, and the built config UI every simulator serves.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-sdk"
+  },
+  "main": "core/src/index.mjs",
+  "exports": {
+    ".": "./core/src/index.mjs",
+    "./sim.schema.json": "./sim.schema.json",
+    "./package.json": "./package.json",
+    "./tools/sim-build.mjs": "./tools/sim-build.mjs"
+  },
+  "files": [
+    "core/src",
+    "core/API.md",
+    "ui/dist",
+    "tools",
+    "sim.schema.json"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vite build ui",
+    "dev": "vite ui",
+    "prepack": "vite build ui",
+    "test": "node --test --test-reporter=spec \"core/test/*.test.mjs\" && vite build ui && node ui/test/smoke.mjs && node --test ui/test/browse.test.mjs && node --test tools/test/*.test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@emotion/react": "11.14.0",
+    "@emotion/styled": "11.14.0",
+    "@fontsource/roboto": "^5.1.0",
+    "@fontsource/roboto-mono": "^5.1.0",
+    "@mui/material": "5.18.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^5.4.21"
+  },
+  "bin": {
+    "fuuz-sim-build": "tools/sim-build.mjs"
+  }
+}

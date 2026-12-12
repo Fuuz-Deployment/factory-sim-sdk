@@ -1,15 +1,13 @@
-# One image per app. Build context is sims/ (the app needs core/ and the built ui/):
-#   docker build -f apps/_template/Dockerfile -t plant-sim/template:0.1.0 .
-# The compose file does this for you.
+# The simulator's image. Build context is the repo root:   docker build -t plant-sim-template .
+# (docker compose up --build does this; the release workflow builds it for amd64 and arm64.)
 
 # build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
-# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+# running npm under QEMU for arm64 crashes with "Illegal instruction"
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
-WORKDIR /sims
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
 COPY . .
-RUN npm ci --no-audit --no-fund \
- && npm run build -w @plant-sim/sim-ui \
- && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:22-alpine
 # the release this image belongs to (the release workflow passes it); the page header shows it
@@ -19,16 +17,12 @@ ENV NODE_ENV=production \
     UI_PORT=8080 \
     PROTOCOL_PORT=7000 \
     STATE_FILE=/data/config.json
-WORKDIR /sims
-COPY --from=build /sims/package.json ./
-COPY --from=build /sims/node_modules ./node_modules
-COPY --from=build /sims/core ./core
-COPY --from=build /sims/ui/dist ./ui/dist
-COPY --from=build /sims/apps/_template ./apps/_template
+WORKDIR /app
+COPY --from=build /app ./
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
-# 8080 = config UI + control API; 7000 = the template protocol (a real app exposes its native port)
+# 8080 = config UI + control API; 7000 = the template protocol (a real simulator exposes its native port)
 EXPOSE 8080 7000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s CMD wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1
-CMD ["node", "apps/_template/src/main.mjs"]
+CMD ["node", "src/main.mjs"]

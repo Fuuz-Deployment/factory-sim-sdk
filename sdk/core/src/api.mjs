@@ -1,7 +1,7 @@
 /*
  * api.mjs — the control API, the live WebSocket and the config UI, on one HTTP port.
  *
- * REST under /api (sims/core/API.md), WebSocket at /ws, and the built UI (sims/ui/dist) for every
+ * REST under /api (sdk/core/API.md), WebSocket at /ws, and the built UI (sdk/ui/dist) for every
  * other path. Plain node:http, JSON.
  *
  * Access (apiSecurity below): browsers may call the API only from the simulator's own host name (its UI, the sims
@@ -265,7 +265,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     if (!file.startsWith(path.normalize(uiDir))) { return send(res, 403, { error: 'forbidden' }); }
     fs.readFile(file, (err, buf) => {
       if (err) {
-        if (rel === '/index.html') { return send(res, 200, `<!doctype html><title>${sim.app.title}</title><p>The config UI is not built. Run <code>npm run build -w @plant-sim/sim-ui</code> in sims/. The API is at <a href="/api/snapshot">/api/snapshot</a>.</p>`, 'text/html'); }
+        if (rel === '/index.html') { return send(res, 200, `<!doctype html><title>${sim.app.title}</title><p>The config UI is not built. Run <code>npm run build</code> in the SDK. The API is at <a href="/api/snapshot">/api/snapshot</a>.</p>`, 'text/html'); }
         return send(res, 404, { error: 'not found' });
       }
       const type = MIME[path.extname(file)] || 'application/octet-stream';
