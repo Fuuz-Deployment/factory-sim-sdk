@@ -42,5 +42,5 @@ npm test          # core, config UI build + smoke test, fuuz-sim-build, template
 npm run build     # just the config UI (sdk/ui/dist)
 ```
 
-Release the SDK: bump `sdk/package.json`, push tag `vX.Y.Z`. The release workflow tests, attaches
+Release the SDK: bump `sdk/package.json`, then run the release workflow on main (Actions > release > Run workflow), or push tag `vX.Y.Z`. The release workflow tests, attaches
 `fuuz-sims-sdk-X.Y.Z.tgz` and moves the major tag (`v1`) that simulators call `sim.yml` at.

@@ -26,5 +26,5 @@ npm test                                             # end to end over TCP, faul
 5. Write the protocol in `src/server/`, the device in `presets/`, tests in `test/`.
 6. Commit the Fuuz package as `<Package Name>@<version>.fuuz` at the root and name it in the install compose
    (`FUUZ_PACKAGE_NAME`, `FUUZ_PACKAGE_VERSION`), plus `fuuz.marketplace.json` and `marketplace/listing.json`.
-7. Set `version` in `package.json`, push a matching `vX.Y.Z` tag: the workflow tests, builds the image and publishes
-   the release. Once Fuuz approves the version on the marketplace, the suite's installer and launch panel offer it.
+7. Set `version` in `package.json`, then run the `sim` workflow on main with **release** ticked (or push a matching
+   `vX.Y.Z` tag): it tests, tags, builds the image and publishes the release. Once Fuuz approves the version on the marketplace, the suite's installer and launch panel offer it.
