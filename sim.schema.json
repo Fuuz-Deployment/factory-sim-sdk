@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Fuuz-Platform/fuuz-plant-sim/sims/install/sim.schema.json",
+  "title": "Simulator descriptor (apps/<sim>/install/sim.json)",
+  "description": "What the installers and the launch panel need to know about one simulator, next to its install compose (apps/<sim>/install/docker-compose.yml, which names its image). build.mjs gathers every descriptor into the release's catalog.json and sims.txt, so a new simulator in a release installs with the installers and the panel that are already out there.",
+  "type": "object",
+  "required": ["id", "title", "ui", "ports", "short"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "The app folder's name; also the compose project fuuz-sim-<id> and the image plant-sim-<id>" },
+    "title": { "type": "string", "maxLength": 80, "description": "What it is, as the picker and the panel show it; the protocol in parentheses at the end, e.g. 'Food plant (OPC UA)'" },
+    "ui": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "The host port of its page (the simulator UI and Connect to Fuuz steps)" },
+    "ports": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 65535 }, "minItems": 1, "description": "Every host port its compose publishes (the installer checks they are free)" },
+    "short": { "type": "string", "pattern": "^[A-Za-z0-9]+$", "description": "The name in its Windows launcher, Install-<short>.cmd" },
+    "needs": { "type": "array", "items": { "enum": ["broker"] }, "description": "Shared services to start first: broker = the plant-floor MQTT broker" },
+    "bundles": { "type": "array", "items": { "type": "string" }, "description": "Bundles it belongs to (ids from install/bundles.json)" },
+    "health": { "type": "string", "description": "Only without the simulator UI: the path that answers once it is up (default /api/health)" },
+    "open": { "type": "string", "description": "Only without the simulator UI: the path to open after installing (default /#connect)" }
+  }
+}
