@@ -29,3 +29,17 @@ test('builds the template: pinned image, sim.json with the compose checksum', ()
 test('refuses a version that is not X.Y.Z', () => {
   assert.throws(() => execFileSync(process.execPath, [tool, '--version', 'latest', '--repo', 'a/b', '--out', os.tmpdir() + '/x'], { cwd: template, stdio: 'pipe' }));
 });
+
+test('a compose naming a package that is not committed releases without one, as the suite does', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-build-pkg-'));
+  fs.cpSync(template, dir, { recursive: true, filter: f => !f.includes('node_modules') });
+  const c = path.join(dir, 'install', 'docker-compose.yml');
+  fs.writeFileSync(c, fs.readFileSync(c, 'utf8').replace(/^(\s*)SIM_ALLOWED_ORIGINS:/m,
+    '$1FUUZ_PACKAGE_NAME: "Plant Sim Example"\n$1FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-0.1.0}\n$1FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}\n$1SIM_ALLOWED_ORIGINS:'));
+  const out = path.join(dir, 'dist');
+  execFileSync(process.execPath, [tool, '--version', '1.0.0', '--repo', 'a/factory-sim-x', '--out', out], { cwd: dir, stdio: 'pipe', encoding: 'utf8' });
+  const sim = JSON.parse(fs.readFileSync(path.join(out, 'sim.json'), 'utf8'));
+  assert.equal(sim.package, null);
+  assert.equal(sim.packageName, 'Plant Sim Example');
+  assert.match(fs.readFileSync(path.join(out, sim.compose.file), 'utf8'), /FUUZ_PACKAGE_URL: \$\{FUUZ_PACKAGE_URL:-\}/);
+});

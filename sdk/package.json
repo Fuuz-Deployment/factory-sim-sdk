@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/sdk",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "description": "Shared engine and config UI for the Factory Simulation Suite equipment simulators: tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence, and the built config UI every simulator serves.",
   "license": "UNLICENSED",
