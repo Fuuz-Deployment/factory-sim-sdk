@@ -14,7 +14,7 @@ equipment simulators. Every simulator lives in its own repo (`Fuuz-Deployment/fa
 
 ```json
 "dependencies": {
-  "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.0.0/fuuz-sims-sdk-1.0.0.tgz"
+  "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.0.1/fuuz-sims-sdk-1.0.1.tgz"
 }
 ```
 

@@ -71,8 +71,12 @@ jobs:
             [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but package.json says $v"; exit 1; }
           else
             git fetch -q --tags origin
-            if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "::error::v$v is released already: raise the version in package.json"; exit 1; fi
-            git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
+            if at="$(git rev-parse -q --verify "refs/tags/v$v^{commit}")"; then
+              # a re-run of a release that stopped half-way (the tag is on this very commit) carries on; anything else stops
+              [ "$at" = "$GITHUB_SHA" ] || { echo "::error::v$v is released already: raise the version in package.json"; exit 1; }
+            else
+              git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
+            fi
           fi
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
           echo "version=$v" >> "$GITHUB_OUTPUT"
