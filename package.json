@@ -1,0 +1,13 @@
+{
+  "name": "factory-sim-sdk-workspace",
+  "private": true,
+  "type": "module",
+  "description": "Workspace for the Factory Simulation Suite SDK (sdk/) and the starter for a new simulator (template/).",
+  "engines": { "node": ">=22" },
+  "workspaces": ["sdk", "template"],
+  "scripts": {
+    "build": "npm run build -w @fuuz-sims/sdk",
+    "test": "npm test --workspaces --if-present",
+    "pack": "npm pack -w @fuuz-sims/sdk --pack-destination dist"
+  }
+}

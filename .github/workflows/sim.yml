@@ -1,0 +1,89 @@
+# The workflow every simulator repo (factory-sim-<name>) calls. In the simulator's .github/workflows/sim.yml:
+#
+#   name: sim
+#   on:
+#     push: { branches: [main], tags: ['v*.*.*'] }
+#     pull_request:
+#     workflow_dispatch:
+#   permissions: { contents: write, packages: write }
+#   jobs:
+#     sim:
+#       uses: Fuuz-Deployment/factory-sim-sdk/.github/workflows/sim.yml@v1
+#
+# Every run: npm test, and fuuz-sim-build checks the descriptor, compose and Fuuz package.
+# A vX.Y.Z tag (matching package.json) also builds and pushes the image ghcr.io/<owner>/plant-sim-<id>:X.Y.Z for
+# amd64 and arm64, and publishes the GitHub release with sim.json, <id>.compose.yml and the .fuuz. The suite's
+# installers and launch panel install the version the simulator's Fuuz Marketplace listing has approved.
+# The image package must give this repo write access (package settings > Manage Actions access) if another repo
+# created it.
+name: sim
+on:
+  workflow_call:
+    inputs:
+      windows: { type: boolean, default: false, description: 'also run npm test on Windows' }
+      python: { type: boolean, default: false, description: 'tests use Python second clients (requirements.txt)' }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: "${{ fromJSON(inputs.windows && '[\"ubuntu-latest\",\"windows-latest\"]' || '[\"ubuntu-latest\"]') }}" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: inputs.python
+        uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - if: inputs.python
+        shell: bash
+        run: |
+          python -m venv .venv-test
+          if [ -f .venv-test/Scripts/python.exe ]; then py=.venv-test/Scripts/python.exe; else py=.venv-test/bin/python; fi
+          "$py" -m pip install -q -r requirements.txt
+          echo "SIMS_PYTHON=$PWD/$py" >> "$GITHUB_ENV"
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Release files build (fuuz-sim-build)
+        shell: bash
+        run: npx fuuz-sim-build --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/sim-dist"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: { contents: write, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: The tag matches package.json
+        id: v
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but package.json says $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "id=$(node -p "require('./install/sim.json').id")" >> "$GITHUB_OUTPUT"
+          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ github.token }}' }
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: SIM_VERSION=${{ steps.v.outputs.version }}
+          tags: ghcr.io/${{ steps.v.outputs.owner }}/plant-sim-${{ steps.v.outputs.id }}:${{ steps.v.outputs.version }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - run: npm ci --no-audit --no-fund
+      - run: SIMS_IMAGE_REGISTRY="ghcr.io/${{ steps.v.outputs.owner }}" npx fuuz-sim-build --repo "$GITHUB_REPOSITORY" --out dist
+      - name: Publish the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "$(node -p "require('./dist/sim.json').title") $GITHUB_REF_NAME" --generate-notes --latest
+          fi

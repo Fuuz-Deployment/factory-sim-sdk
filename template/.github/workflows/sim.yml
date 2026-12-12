@@ -1,0 +1,9 @@
+name: sim
+on:
+  push: { branches: [main], tags: ['v*.*.*'] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: write, packages: write }
+jobs:
+  sim:
+    uses: Fuuz-Deployment/factory-sim-sdk/.github/workflows/sim.yml@v1
