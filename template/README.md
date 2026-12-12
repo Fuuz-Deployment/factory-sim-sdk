@@ -21,7 +21,7 @@ npm test                                             # end to end over TCP, faul
 3. Rename the app: `id`, `title`, `short`, ports and bundles in `install/sim.json`; the service, project name
    (`fuuz-sim-<id>`), image (`plant-sim-<id>`), ports and plant-floor IP in both compose files; `name` in `package.json`.
 4. Point the SDK dependency at a release instead of this workspace:
-   `"@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.0.0/fuuz-sims-sdk-1.0.0.tgz"`,
+   `"@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.0.1/fuuz-sims-sdk-1.0.1.tgz"`,
    then `npm install` to write `package-lock.json`.
 5. Write the protocol in `src/server/`, the device in `presets/`, tests in `test/`.
 6. Commit the Fuuz package as `<Package Name>@<version>.fuuz` at the root and name it in the install compose
