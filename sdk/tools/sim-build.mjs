@@ -8,7 +8,8 @@
  *   install/sim.json             the descriptor (sim.schema.json): id, title, ports, bundles, ...
  *   install/docker-compose.yml   what the installer runs; its image is ${SIM_IMAGE:-<registry>/plant-sim-<id>:<tag>}
  *   <Package Name>@<version>.fuuz  the Fuuz package, committed at the repo root (the marketplace reads it there), named
- *                                by the compose's FUUZ_PACKAGE_NAME / FUUZ_PACKAGE_VERSION. Optional.
+ *                                by the compose's FUUZ_PACKAGE_NAME / FUUZ_PACKAGE_VERSION. Optional: without it
+ *                                the release has no package (and the marketplace can't list the repo).
  * Writes to dist/
  *   <id>.compose.yml             the compose with the image pinned to this version and FUUZ_PACKAGE_URL set
  *   <package>.fuuz               the package, under a URL-safe name
@@ -97,9 +98,10 @@ fs.mkdirSync(out, { recursive: true });
 let pkg = null;
 const packageName = text.match(/FUUZ_PACKAGE_NAME: "?([^"\n]*?)"?\s*$/m)?.[1] || null;
 const packageVersion = text.match(/FUUZ_PACKAGE_VERSION: \$\{FUUZ_PACKAGE_VERSION:-([^}]*)\}/)?.[1] || null;
-if (packageName && packageVersion) {
-  const src = path.join(root, `${packageName}@${packageVersion}.fuuz`);
-  if (!fs.existsSync(src)) { fail(`the compose names the Fuuz package ${packageName}@${packageVersion}, but "${path.basename(src)}" is not at the repo root`); }
+const src = packageName && packageVersion ? path.join(root, `${packageName}@${packageVersion}.fuuz`) : null;
+/* like the suite's own build: a simulator whose package isn't exported yet still releases, just without the link */
+if (src && !fs.existsSync(src)) { console.warn(`fuuz-sim-build: no "${path.basename(src)}" at the repo root: releasing without a Fuuz package`); }
+if (src && fs.existsSync(src)) {
   const body = zlib.gunzipSync(fs.readFileSync(src)).toString('utf8');   /* a gzipped tar of JSON files */
   const inside = body.match(/"packageDefinitionVersion":\s*\{[^}]*?"version":\s*"([^"]+)"/)?.[1];
   if (inside !== packageVersion) { fail(`${src}: the package inside is version ${inside}, not ${packageVersion}`); }
