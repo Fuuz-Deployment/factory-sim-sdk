@@ -16,7 +16,7 @@
  *   sim.json                     what the installers and the launch panel read: the descriptor plus version, image,
  *                                where the panel reaches the UI (upstream), the package URL and the compose's SHA-256
  *   sim.txt                      the same for install.sh, which has no JSON parser on a stock Mac, as one line:
- *                                id|title|ui|ports|needs|health|open|version|compose sha256|bundles
+ *                                id|title|ui|ports|needs|health|open|version|compose sha256|bundles|commit
  *
  * The suite's installers and launch panel find a simulator through its approved Fuuz Marketplace listing (the listing
  * id is the repo name, its latest approved tag the version), then download
@@ -25,7 +25,9 @@
  * suite release.
  *
  * Environment: SIM_VERSION (default: --version, then package.json), SIM_REPO (default: --repo, then GITHUB_REPOSITORY),
- * SIMS_IMAGE_REGISTRY (default: the compose's registry).
+ * SIMS_IMAGE_REGISTRY (default: the compose's registry), SIMS_IMAGE_DIGEST or --image-digest (sha256:..., the pushed
+ * image's digest: the compose then pins tag@digest), SIM_COMMIT or --commit (default GITHUB_SHA: written to sim.json
+ * and sim.txt, so a release can be matched to the commit the marketplace approved).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -88,7 +90,15 @@ const upstream = uiUpstream(text, s.ui);
 if (!upstream) { fail(`the compose publishes no port ${s.ui} (as "\${SIMS_BIND:-127.0.0.1}:\${X:-${s.ui}}:<port>", on a service with a plant-floor ipv4_address)`); }
 const img = text.match(IMAGE);
 if (!img || img[3] !== s.id) { fail(`the compose image must be \${SIM_IMAGE:-<registry>/plant-sim-${s.id}:<tag>}`); }
-const image = `${process.env.SIMS_IMAGE_REGISTRY || img[2]}/plant-sim-${s.id}:${version}`;
+/* the image as pushed: tag@digest when the release workflow passes the digest, so the compose (and its checksum)
+   names exactly one image, even if the tag is pushed again later */
+const digest = process.env.SIMS_IMAGE_DIGEST || arg('image-digest') || '';
+if (digest && !/^sha256:[0-9a-f]{64}$/.test(digest)) { fail(`image digest ${digest}: give sha256:<64 hex>`); }
+const image = `${process.env.SIMS_IMAGE_REGISTRY || img[2]}/plant-sim-${s.id}:${version}${digest ? '@' + digest : ''}`;
+/* the commit the release is built from: the marketplace approves a version at a commit, and the installers and the
+   launch panel only take a sim.json that names that commit */
+const commit = (process.env.SIM_COMMIT || arg('commit') || process.env.GITHUB_SHA || '').toLowerCase();
+if (commit && !/^[0-9a-f]{40}$/.test(commit)) { fail(`commit ${commit}: give the 40-hex commit SHA`); }
 text = text.replace(new RegExp(IMAGE.source, 'g'), `$1${image}}`);
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -118,10 +128,10 @@ fs.writeFileSync(path.join(out, composeName), text);
 const sha256 = crypto.createHash('sha256').update(text).digest('hex');
 const sim = {
   schemaVersion: 1, ...s, health: s.health || null, open: s.open || null,
-  version, repo: `https://github.com/${repo}`, base, upstream, image,
+  version, commit: commit || null, repo: `https://github.com/${repo}`, base, upstream, image,
   compose: { file: composeName, sha256 },
   package: pkg ? `${base}/${pkg}` : null, packageName
 };
 fs.writeFileSync(path.join(out, 'sim.json'), JSON.stringify(sim, null, 1) + '\n');
-fs.writeFileSync(path.join(out, 'sim.txt'), [s.id, s.title, s.ui, s.ports.join(' '), s.needs.join(' '), s.health, s.open, version, sha256, s.bundles.join(' ')].join('|') + '\n');
+fs.writeFileSync(path.join(out, 'sim.txt'), [s.id, s.title, s.ui, s.ports.join(' '), s.needs.join(' '), s.health, s.open, version, sha256, s.bundles.join(' '), commit].join('|') + '\n');
 console.log(`${s.id} ${version}: ${image}, ${composeName}${pkg ? `, ${pkg}` : ''} -> ${path.relative(root, out) || '.'}/`);
