@@ -4,6 +4,10 @@
 .github
 test
 dist
+.venv-test
+Dockerfile*
+docker-compose.yml
+requirements.txt
 marketplace
 *.fuuz
 **/*.md
