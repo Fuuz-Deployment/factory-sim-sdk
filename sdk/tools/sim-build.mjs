@@ -14,6 +14,8 @@
  *   <package>.fuuz               the package, under a URL-safe name
  *   sim.json                     what the installers and the launch panel read: the descriptor plus version, image,
  *                                where the panel reaches the UI (upstream), the package URL and the compose's SHA-256
+ *   sim.txt                      the same for install.sh, which has no JSON parser on a stock Mac, as one line:
+ *                                id|title|ui|ports|needs|health|open|version|compose sha256|bundles
  *
  * The suite's installers and launch panel find a simulator through its approved Fuuz Marketplace listing (the listing
  * id is the repo name, its latest approved tag the version), then download
@@ -119,4 +121,5 @@ const sim = {
   package: pkg ? `${base}/${pkg}` : null, packageName
 };
 fs.writeFileSync(path.join(out, 'sim.json'), JSON.stringify(sim, null, 1) + '\n');
+fs.writeFileSync(path.join(out, 'sim.txt'), [s.id, s.title, s.ui, s.ports.join(' '), s.needs.join(' '), s.health, s.open, version, sha256, s.bundles.join(' ')].join('|') + '\n');
 console.log(`${s.id} ${version}: ${image}, ${composeName}${pkg ? `, ${pkg}` : ''} -> ${path.relative(root, out) || '.'}/`);

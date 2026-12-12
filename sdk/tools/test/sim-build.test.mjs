@@ -23,6 +23,7 @@ test('builds the template: pinned image, sim.json with the compose checksum', ()
   assert.match(compose, /\$\{SIM_IMAGE:-ghcr\.io\/fuuz-deployment\/plant-sim-template:1\.2\.3\}/);
   assert.equal(crypto.createHash('sha256').update(compose).digest('hex'), sim.compose.sha256);
   assert.equal(sim.package, null);
+  assert.equal(fs.readFileSync(path.join(out, 'sim.txt'), 'utf8'), `template|Example device (template)|7090|7090 7091||||1.2.3|${sim.compose.sha256}|\n`);
 });
 
 test('refuses a version that is not X.Y.Z', () => {
