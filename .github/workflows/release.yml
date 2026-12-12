@@ -3,8 +3,10 @@
 #   "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/vX.Y.Z/fuuz-sims-sdk-X.Y.Z.tgz"
 # It also moves the major tag (v1) to this commit, which is what simulators' workflows call sim.yml at.
 name: release
+# Or run it by hand on main (Actions > release > Run workflow): it then tags v<sdk/package.json version> itself.
 on:
   push: { tags: ['v*.*.*'] }
+  workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: release, cancel-in-progress: false }
 jobs:
@@ -14,22 +16,32 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: The tag matches sdk/package.json
+      - name: 'The tag matches sdk/package.json (run by hand on main, create the tag)'
+        id: v
         run: |
           v="$(node -p "require('./sdk/package.json').version")"
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but sdk/package.json says $v"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but sdk/package.json says $v"; exit 1; }
+          else
+            [ "$GITHUB_REF_NAME" = main ] || { echo "::error::release from main"; exit 1; }
+            git fetch -q --tags origin
+            if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "::error::v$v is released already: raise sdk/package.json's version"; exit 1; fi
+            git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
+          fi
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: mkdir -p dist && npm pack -w @fuuz-sims/sdk --pack-destination dist
       - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.tgz --clobber
+          tag="${{ steps.v.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.tgz --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.tgz --title "$GITHUB_REF_NAME" --generate-notes --latest
+            gh release create "$tag" dist/*.tgz --title "$tag" --generate-notes --latest --verify-tag
           fi
       - name: Move the major tag
         run: |
-          major="${GITHUB_REF_NAME%%.*}"
+          tag="${{ steps.v.outputs.tag }}"; major="${tag%%.*}"
           git tag -f "$major" "$GITHUB_SHA" && git push -f origin "refs/tags/$major"

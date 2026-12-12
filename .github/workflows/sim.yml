@@ -5,10 +5,15 @@
 #     push: { branches: [main], tags: ['v*.*.*'] }
 #     pull_request:
 #     workflow_dispatch:
+#       inputs: { release: { type: boolean, default: false, description: 'release the version in package.json' } }
 #   permissions: { contents: write, packages: write }
 #   jobs:
 #     sim:
 #       uses: Fuuz-Deployment/factory-sim-sdk/.github/workflows/sim.yml@v1
+#       with: { release: "${{ inputs.release == true }}" }
+#
+# Release either way: push a vX.Y.Z tag, or run the workflow on main with "release" ticked (it then creates the tag
+# v<package.json version> itself, which fails if that version was released already).
 #
 # Every run: npm test, and fuuz-sim-build checks the descriptor, compose and Fuuz package.
 # A vX.Y.Z tag (matching package.json) also builds and pushes the image ghcr.io/<owner>/plant-sim-<id>:X.Y.Z for
@@ -22,6 +27,7 @@ on:
     inputs:
       windows: { type: boolean, default: false, description: 'also run npm test on Windows' }
       python: { type: boolean, default: false, description: 'tests use Python second clients (requirements.txt)' }
+      release: { type: boolean, default: false, description: 'run by hand on main: tag v<package.json version> and release it' }
 jobs:
   test:
     strategy:
@@ -49,7 +55,7 @@ jobs:
         run: npx fuuz-sim-build --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/sim-dist"
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (inputs.release && github.ref == 'refs/heads/main')
     needs: test
     runs-on: ubuntu-latest
     permissions: { contents: write, packages: write }
@@ -57,11 +63,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: The tag matches package.json
+      - name: 'The tag matches package.json (run by hand, create the tag)'
         id: v
         run: |
           v="$(node -p "require('./package.json').version")"
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but package.json says $v"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::tag $GITHUB_REF_NAME, but package.json says $v"; exit 1; }
+          else
+            git fetch -q --tags origin
+            if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "::error::v$v is released already: raise the version in package.json"; exit 1; fi
+            git tag "v$v" "$GITHUB_SHA" && git push origin "refs/tags/v$v"
+          fi
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
           echo "version=$v" >> "$GITHUB_OUTPUT"
           echo "id=$(node -p "require('./install/sim.json').id")" >> "$GITHUB_OUTPUT"
           echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
@@ -82,8 +95,9 @@ jobs:
       - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          tag="${{ steps.v.outputs.tag }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --title "$(node -p "require('./dist/sim.json').title") $GITHUB_REF_NAME" --generate-notes --latest
+            gh release create "$tag" dist/* --title "$(node -p "require('./dist/sim.json').title") $tag" --generate-notes --latest --verify-tag
           fi

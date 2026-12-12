@@ -13,6 +13,6 @@
     "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@fuuz-sims/sdk": "1.0.0"
+    "@fuuz-sims/sdk": "*"
   }
 }
