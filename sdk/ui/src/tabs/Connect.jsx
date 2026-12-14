@@ -58,7 +58,9 @@ export default function Connect({ state }) {
 
   useEffect(() => {
     let alive = true;
-    const poll = async () => { try { const s = await api('GET', '/api/fuuz/status'); if (alive) { setStatus(s); } } catch { if (alive) { setStatus(null); } } };
+    /* keep the last answer through one failed poll, so a single slow request does not flip the steps */
+    let misses = 0;
+    const poll = async () => { try { const s = await api('GET', '/api/fuuz/status'); misses = 0; if (alive) { setStatus(s); } } catch { if (alive && ++misses > 1) { setStatus(null); } } };
     poll();
     const t = setInterval(poll, 3000);
     return () => { alive = false; clearInterval(t); };
@@ -70,10 +72,16 @@ export default function Connect({ state }) {
 
   const gw = status?.gateway;
   const link = gatewayLink(state.clients, state.meta);
-  const reading = state.clients.length > 0;
+  const readingNow = state.clients.length > 0;
+  /* Once the gateway has read this simulator, the gateway, pairing, package and "see it live" steps stay done: the
+     gateway reconnects between polls, so the client list comes and goes, and the page must not flicker with it. */
+  useEffect(() => {
+    if (readingNow && !ticks.live) { tick('live', true); }
+  }, [readingNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reading = readingNow || !!ticks.live;
   const steps = {
     sim: state.connected ? 'done' : 'bad',
-    gateway: !gw ? 'waiting' : gw.up ? 'done' : 'bad',
+    gateway: reading ? 'done' : !gw ? 'waiting' : gw.up ? 'done' : 'bad',
     pair: reading ? 'done' : ticks.pair ? 'done' : undefined,
     pkg: reading || ticks.pkg ? 'done' : undefined,
     role: ticks.role ? 'done' : undefined,
@@ -81,6 +89,7 @@ export default function Connect({ state }) {
   };
   const doneCount = Object.values(steps).filter(s => s === 'done').length;
   const total = Object.keys(steps).length;
+  const allDone = doneCount === total;
   const devices = f.devices || [];
   const ext = { target: '_blank', rel: 'noreferrer' };
 
@@ -88,7 +97,7 @@ export default function Connect({ state }) {
     <Box>
       <PageHead title="Connect to Fuuz" question={`Your simulator is installed. These steps connect it to your Fuuz environment through the shared simulators gateway, ${f.gatewayName}: pair it once and every simulator uses it. ${doneCount} of ${total} done.`} />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <ProgressBar value={(100 * doneCount) / total} label={`${doneCount} of ${total} steps done`} tone={doneCount === total ? 'ok' : 'info'} />
+        <ProgressBar value={(100 * doneCount) / total} label={`${doneCount} of ${total} steps done`} tone={allDone ? 'ok' : 'info'} />
 
         <Card title="Your Fuuz environment" hint="Used only to build the links below; stays in this browser.">
           <TextIn width={480} label="Fuuz address" placeholder="e.g. acme.fuuz.app" value={fuuzUrl} onChange={e => setUrl(e.target.value)} />
@@ -102,7 +111,7 @@ export default function Connect({ state }) {
           The Fuuz device gateway runs in Docker next to the simulators, shared by all of them.
           {gw && !gw.up && <> It is not answering yet ({gw.error}). It takes up to a minute after install; if it stays like this, run the installer again.</>}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }} title={link.detail}>
-            <StatusDot status={link.tone} pulse={link.tone === 'ok'} size={10} />
+            <StatusDot status={link.tone} pulse={link.tone === 'ok' && !allDone} size={10} />
             <span>Heartbeat seen by the simulator: <b>{link.label}</b>{link.gateways?.length ? <> ({link.detail})</> : null}</span>
           </Box>
         </Step>
@@ -139,8 +148,9 @@ export default function Connect({ state }) {
         </Step>
 
         <Step n={6} title="See it live" status={steps.live}>
-          {reading
+          {readingNow
             ? <>The gateway is reading this simulator ({state.clients.length} connection{state.clients.length > 1 ? 's' : ''}, see Clients).</>
+            : reading ? <>Done: the gateway has read this simulator. It reconnects on its own schedule, so Clients can be empty between reads.</>
             : <>Waiting for the gateway to connect to the simulator. That happens once it is paired and the package is installed.</>}
           {f.dashboardRoute && <Box sx={{ mt: 1 }}>
             {base
@@ -149,7 +159,7 @@ export default function Connect({ state }) {
           </Box>}
         </Step>
 
-        {doneCount === total && <Banner kind="ok">All set. Change values, inject faults or run scenarios from the other pages and watch them arrive in Fuuz.</Banner>}
+        {allDone && <Banner kind="ok">All set. Change values, inject faults or run scenarios from the other pages and watch them arrive in Fuuz.</Banner>}
       </Box>
     </Box>
   );
