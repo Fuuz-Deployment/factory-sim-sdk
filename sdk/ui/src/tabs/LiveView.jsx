@@ -52,7 +52,7 @@ export default function LiveView({ state, notify, onError }) {
         ? 'The controller in its cabinet and the process it runs. Every LED, display and the tower light follow the live simulator state. The operator panel works: press START, STOP, RESET or the E-stop, or tap a blue setpoint to change it.'
         : 'A generic controller drawing with live LEDs, tower light and readouts. This simulator has no device-specific drawing yet.'}
         actions={<>
-          {can3D && <Segmented label="Live View style" value={show3D ? '3d' : '2d'} onChange={pickMode} options={[{ value: '3d', label: '3D floor', title: 'The plant in 3D: orbit, zoom, live tags over each machine' }, { value: '2d', label: 'Drawing', title: 'The controller cabinet, operator panel and process drawing' }]} />}
+          {can3D && <Segmented aria-label="Live View style" value={show3D ? '3d' : '2d'} onChange={pickMode} options={[{ value: '3d', label: '3D floor', title: 'The plant in 3D: orbit, zoom, live tags over each machine' }, { value: '2d', label: 'Drawing', title: 'The controller cabinet, operator panel and process drawing' }]} />}
           {d.run === 'run'
             ? <Btn disabled={busy} onClick={() => setRun('stop')}>Stop (PROGRAM)</Btn>
             : <Btn kind="primary" disabled={busy} onClick={() => setRun('run')}>Run</Btn>}
