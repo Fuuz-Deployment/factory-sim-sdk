@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/sdk",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "type": "module",
   "description": "Shared engine and config UI for the Factory Simulation Suite equipment simulators: tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence, and the built config UI every simulator serves.",
   "license": "UNLICENSED",
@@ -43,7 +43,11 @@
     "@vitejs/plugin-react": "^4.7.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "vite": "^5.4.21"
+    "vite": "^5.4.21",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "three": "^0.181.2"
   },
   "bin": {
     "fuuz-sim-build": "tools/sim-build.mjs"
