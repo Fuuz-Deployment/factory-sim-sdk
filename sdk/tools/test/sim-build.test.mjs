@@ -112,3 +112,9 @@ test('package-retarget: whole host:port only', () => {
   assert.deepEqual(retarget(doc, [parseMap('foodplant:4840=host.docker.internal:5840')]), [1]);
   assert.deepEqual(doc, { a: 'opc.tcp://host.docker.internal:5840/x', b: 'opc.tcp://my-foodplant:4840', c: 'foodplant:48401' });
 });
+
+test('package-retarget: an ip field and bare addresses in text', () => {
+  const doc = { configuration: { ip: '172.30.0.31' }, label: 'L83E at 172.30.0.31', other: '172.30.0.310', url: 'http://172.30.0.31:44818/x' };
+  assert.deepEqual(retarget(doc, [parseMap('172.30.0.31=host.docker.internal')]), [3]);
+  assert.deepEqual(doc, { configuration: { ip: 'host.docker.internal' }, label: 'L83E at host.docker.internal', other: '172.30.0.310', url: 'http://host.docker.internal:44818/x' });
+});
