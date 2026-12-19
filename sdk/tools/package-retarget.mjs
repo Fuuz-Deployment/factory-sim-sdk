@@ -5,9 +5,10 @@
  *
  *   node package-retarget.mjs --in "<Name>@1.1.2.fuuz" --version 1.1.3 --map modbus-distillery:502=host.docker.internal:5593 [--map …] [--out <dir>]
  *
- * --map <from>=<to>, each side host or host:port. Every device whose configuration has host <from> (and port <from
- * port>, when given) gets the new host and port, and every string naming <from host>:<from port> (an OPC UA endpoint
- * opc.tcp://foodplant:4840/…, a URL) is rewritten. A map that matches nothing stops the run.
+ * --map <from>=<to>, each side host or host:port. Every device whose configuration has host (or ip) <from> (and port
+ * <from port>, when given) gets the new host and port, and every string naming <from host>:<from port> (an OPC UA
+ * endpoint opc.tcp://foodplant:4840/…, a URL) is rewritten. A map without a from port also rewrites the bare host in
+ * strings (a label "PLC at 172.30.0.31"). A map that matches nothing stops the run.
  * --version: the package's new version. The manifest, the package definition version and its id (<id>_pdv_1_1_2)
  * change everywhere; nothing else does, so the new version installs as an upgrade of the same package.
  * Writes <out>/<Name>@<version>.fuuz (default: next to --in) and refuses a package that still names a plant-floor
@@ -74,8 +75,9 @@ export function retarget(doc, maps) {
     if (Array.isArray(o)) { for (let i = 0; i < o.length; i++) { o[i] = visitValue(o[i]); } return o; }
     if (o && typeof o === 'object') {
       maps.forEach((m, i) => {
-        if (typeof o.host === 'string' && o.host === m.from.host && (m.from.port === null || Number(o.port) === m.from.port)) {
-          o.host = m.to.host;
+        const key = typeof o.host === 'string' ? 'host' : typeof o.ip === 'string' ? 'ip' : null;
+        if (key && o[key] === m.from.host && (m.from.port === null || Number(o.port) === m.from.port)) {
+          o[key] = m.to.host;
           if (m.to.port !== null) { o.port = typeof o.port === 'string' ? String(m.to.port) : m.to.port; }
           hits[i]++;
         }
@@ -89,7 +91,12 @@ export function retarget(doc, maps) {
     if (typeof v !== 'string') { return visit(v); }
     let s = v;
     maps.forEach((m, i) => {
-      if (m.from.port === null) { return; }
+      if (m.from.port === null) {
+        /* the bare host as a whole word (its port, if any, stays) */
+        const re = new RegExp(`(?<![A-Za-z0-9.-])${esc(m.from.host)}(?![A-Za-z0-9-]|\\.[A-Za-z0-9])`, 'g');
+        s = s.replace(re, () => { hits[i]++; return m.to.port === null ? m.to.host : `${m.to.host}:${m.to.port}`; });
+        return;
+      }
       /* host:port as a whole word, e.g. opc.tcp://foodplant:4840/… or "foodplant:4840" */
       const re = new RegExp(`(?<![A-Za-z0-9.-])${esc(m.from.host)}:${m.from.port}(?![0-9])`, 'g');
       s = s.replace(re, () => { hits[i]++; return `${m.to.host}:${m.to.port ?? m.from.port}`; });
