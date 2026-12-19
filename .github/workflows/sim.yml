@@ -6,21 +6,20 @@
 #     pull_request:
 #     workflow_dispatch:
 #       inputs: { release: { type: boolean, default: false, description: 'release the version in package.json' } }
-#   permissions: { contents: write, packages: write }
+#   permissions: { contents: write }
 #   jobs:
 #     sim:
-#       uses: Fuuz-Deployment/factory-sim-sdk/.github/workflows/sim.yml@v1
+#       uses: Fuuz-Deployment/factory-sim-sdk/.github/workflows/sim.yml@v2
 #       with: { release: "${{ inputs.release == true }}" }
 #
 # Release either way: push a vX.Y.Z tag, or run the workflow on main with "release" ticked (it then creates the tag
 # v<package.json version> itself, which fails if that version was released already).
 #
-# Every run: npm test, and fuuz-sim-build checks the descriptor, compose and Fuuz package.
-# A vX.Y.Z tag (matching package.json) also builds and pushes the image ghcr.io/<owner>/plant-sim-<id>:X.Y.Z for
-# amd64 and arm64, and publishes the GitHub release with sim.json, <id>.compose.yml and the .fuuz. The suite's
-# installers and launch panel install the version the simulator's Fuuz Marketplace listing has approved.
-# The image package must give this repo write access (package settings > Manage Actions access) if another repo
-# created it.
+# Every run: npm test, and fuuz-sim-build checks the descriptor (install/sim.json) and the Fuuz package.
+# A release publishes the GitHub release with sim.json and the .fuuz. The simulators run on the user's computer under
+# the fuuz-sim app, which starts the version the simulator's Fuuz Marketplace listing has approved; there is no image.
+# fuuz-sim-build is fetched from this repo at the tag the caller uses (@v2), not from the simulator's own
+# node_modules, so every simulator builds its release with the same tool.
 name: sim
 on:
   workflow_call:
@@ -52,13 +51,16 @@ jobs:
       - run: npm test
       - name: Release files build (fuuz-sim-build)
         shell: bash
-        run: npx fuuz-sim-build --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/sim-dist"
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/${SDK_REF}/sdk/tools/sim-build.mjs" -o "$RUNNER_TEMP/sim-build.mjs"
+          node "$RUNNER_TEMP/sim-build.mjs" --repo "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/sim-dist"
+        env: { SDK_REF: v2 }
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') || (inputs.release && github.ref == 'refs/heads/main')
     needs: test
     runs-on: ubuntu-latest
-    permissions: { contents: write, packages: write }
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,24 +82,12 @@ jobs:
           fi
           echo "tag=v$v" >> "$GITHUB_OUTPUT"
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "id=$(node -p "require('./install/sim.json').id")" >> "$GITHUB_OUTPUT"
-          echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ github.token }}' }
-      - uses: docker/build-push-action@v6
-        id: image
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          build-args: SIM_VERSION=${{ steps.v.outputs.version }}
-          tags: ghcr.io/${{ steps.v.outputs.owner }}/plant-sim-${{ steps.v.outputs.id }}:${{ steps.v.outputs.version }}
-          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
-      - run: npm ci --no-audit --no-fund
-      # the compose pins the image just pushed by its digest, and sim.json names this commit
-      - run: SIMS_IMAGE_REGISTRY="ghcr.io/${{ steps.v.outputs.owner }}" SIMS_IMAGE_DIGEST="${{ steps.image.outputs.digest }}" SIM_COMMIT="$GITHUB_SHA" npx fuuz-sim-build --repo "$GITHUB_REPOSITORY" --out dist
+      # sim.json names this commit
+      - name: Release files (fuuz-sim-build)
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/${SDK_REF}/sdk/tools/sim-build.mjs" -o "$RUNNER_TEMP/sim-build.mjs"
+          SIM_COMMIT="$GITHUB_SHA" node "$RUNNER_TEMP/sim-build.mjs" --repo "$GITHUB_REPOSITORY" --out dist
+        env: { SDK_REF: v2 }
       - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |

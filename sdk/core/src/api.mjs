@@ -92,11 +92,12 @@ async function readBody(req, limit = 8e6) {
 const DEFAULT_UI = fileURLToPath(new URL('../../ui/dist/', import.meta.url));
 
 /*
- * fuuzSetup(env): the "Connect to Fuuz" guide, from the install compose (one simulator, one gateway).
+ * fuuzSetup(env): the "Connect to Fuuz" guide, from the environment the fuuz-sim app starts the simulator with
+ * (its descriptor's fuuz block; one simulator, one gateway).
  * Null unless FUUZ_GATEWAY_NAME is set, so a sim run from the repo shows no guide.
  *   FUUZ_GATEWAY_NAME     the name to pair the gateway as (the package's devices expect it)
  *   FUUZ_GATEWAY_URL      the gateway UI as the browser reaches it (http://localhost:<port>)
- *   FUUZ_GATEWAY_PROBE    the same UI as this container reaches it (http://gateway:<port>), for the status check
+ *   FUUZ_GATEWAY_PROBE    the same UI as this simulator reaches it, for the status check (default: FUUZ_GATEWAY_URL)
  *   FUUZ_PACKAGE_NAME / FUUZ_PACKAGE_VERSION / FUUZ_PACKAGE_URL   the .fuuz package to install
  *   FUUZ_DASHBOARD_ROUTE  the dashboard's path in the Fuuz app, e.g. /simsLogix/plantSimControlLogixNative
  *   FUUZ_ROLE             the role that grants the dashboard
@@ -108,7 +109,7 @@ export function fuuzSetup(env = process.env) {
   return {
     gatewayName: env.FUUZ_GATEWAY_NAME,
     gatewayUrl: env.FUUZ_GATEWAY_URL || null,
-    gatewayProbe: env.FUUZ_GATEWAY_PROBE || null,
+    gatewayProbe: env.FUUZ_GATEWAY_PROBE || env.FUUZ_GATEWAY_URL || null,
     packageName: env.FUUZ_PACKAGE_NAME || null,
     packageVersion: env.FUUZ_PACKAGE_VERSION || null,
     packageUrl: env.FUUZ_PACKAGE_URL || null,

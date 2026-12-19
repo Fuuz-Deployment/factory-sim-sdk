@@ -6,5 +6,14 @@
   "ports": [7090, 7091],
   "short": "Template",
   "needs": [],
-  "bundles": []
+  "bundles": [],
+  "env": {
+    "PRESET": "example-device",
+    "PROTOCOL_PORT": "7091",
+    "ADVERTISE_HOST": "localhost"
+  },
+  "fuuz": {
+    "role": "Plant Simulators",
+    "devices": []
+  }
 }
