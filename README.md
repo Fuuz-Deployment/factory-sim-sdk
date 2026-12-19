@@ -6,9 +6,9 @@ equipment simulators. Every simulator lives in its own repo (`Fuuz-Deployment/fa
 
 | Folder | What it is |
 | --- | --- |
-| `sdk/` | The npm package `@fuuz-sims/sdk`: the simulator engine (`core/`: tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence; see [core/API.md](sdk/core/API.md)), the config UI every simulator serves (`ui/`), the descriptor schema (`sim.schema.json`) and `fuuz-sim-build`, which makes a simulator's release files. |
+| `sdk/` | The npm package `@fuuz-sims/sdk`: the simulator engine (`core/`: tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence; see [core/API.md](sdk/core/API.md)), the config UI every simulator serves (`ui/`), the descriptor schema (`sim.schema.json`), `fuuz-sim-build`, which makes a simulator's release files, and `fuuz-sim-package-retarget`, which makes a new version of a Fuuz package whose devices reach the simulator at another address. |
 | `template/` | A complete simulator with a toy protocol: the starting point for a new one (see [template/README.md](template/README.md)). |
-| `.github/workflows/sim.yml` | The workflow every simulator repo calls: tests, image (amd64 + arm64), GitHub release. |
+| `.github/workflows/sim.yml` | The workflow every simulator repo calls (`@v2`): tests, release files, GitHub release. |
 
 ## Using it in a simulator
 
@@ -73,13 +73,20 @@ To adopt it (after an SDK release that has it; bump the `@fuuz-sims/sdk` URL fir
 
 ## How a simulator gets to a customer
 
-1. The simulator's repo pushes a `vX.Y.Z` tag. Its workflow (this repo's `sim.yml`) runs the tests, pushes
-   `ghcr.io/fuuz-deployment/plant-sim-<id>:X.Y.Z` and publishes the release: `sim.json`, `<id>.compose.yml` and the
-   Fuuz package.
+1. The simulator's repo pushes a `vX.Y.Z` tag. Its workflow (this repo's `sim.yml@v2`) runs the tests and publishes
+   the release: `sim.json` (the descriptor from `install/sim.json` with the version, the commit and the package's
+   SHA-256) and the Fuuz package.
 2. Fuuz approves that version of the simulator's Fuuz Marketplace listing (the listing id is the repo name).
-3. The suite's installer and launch panel list the approved `factory-sim-*` listings, download `sim.json` from the
-   approved version's release, check the compose file's SHA-256 and start it. No suite release is needed for a new
-   simulator or a new version of one.
+3. The simulator runs on the user's computer under the fuuz-sim app (Windows, macOS, Linux), which starts it with the
+   descriptor's `env` on its ports and offers its Fuuz package. The Fuuz gateway runs in Docker and reaches the
+   simulator on the host (`host.docker.internal:<port>`), so a package's devices name host ports.
+
+Moving a package's devices to new addresses (for example from a container name to the host):
+
+```sh
+npx fuuz-sim-package-retarget --in "Plant Sim Distillery@1.1.2.fuuz" --version 1.1.3 \
+  --map modbus-distillery:502=host.docker.internal:5593
+```
 
 ## Develop
 
@@ -90,4 +97,4 @@ npm run build     # just the config UI (sdk/ui/dist)
 ```
 
 Release the SDK: bump `sdk/package.json`, then run the release workflow on main (Actions > release > Run workflow), or push tag `vX.Y.Z`. The release workflow tests, attaches
-`fuuz-sims-sdk-X.Y.Z.tgz` and moves the major tag (`v1`) that simulators call `sim.yml` at.
+`fuuz-sims-sdk-X.Y.Z.tgz` and moves the major tag (`v2`) that simulators call `sim.yml` at. (`v1` stays where it is: it is the old workflow, which built Docker images.)

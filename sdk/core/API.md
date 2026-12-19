@@ -1,6 +1,6 @@
 # Control API (every simulator)
 
-Served by `@fuuz-sims/sdk` on the app's UI port (container `8080`), next to the config UI.
+Served by `@fuuz-sims/sdk` on the app's UI port (`UI_PORT`, default 8080; the fuuz-sim app sets it to the descriptor's `ui`), next to the config UI.
 JSON in and out. Errors: `{ error, details? }` with 400
 (invalid, `details` lists `{ path, message }`), 401 (token), 403 (read-only, or origin), 404, 409 (exists / in use), 413.
 
