@@ -33,6 +33,7 @@ import { ScenarioRunner, validateSteps } from './scenarios.mjs';
 import { Clients, ProtocolLog } from './clients.mjs';
 import { normalizeConfig, normalizeTag, validateConfig, validateTag, alarmAckTags, validateAlarmAck, MIN_UPDATE_MS } from './config.mjs';
 import { Postings, validatePostings, postingTags } from './postings.mjs';
+import { checkWrite, writeError, WriteRejects } from './writes.mjs';
 
 export const BASE_TICK_MS = 50;
 
@@ -60,6 +61,15 @@ export class Simulator extends EventEmitter {
     this.log = new ProtocolLog((e, d) => this.emit(e, d));
     this.startedAt = this.clock();
     this.timer = null;
+    /* rejected client writes: counted per tag and reason, logged rate-limited (writes.mjs) */
+    this.writeRejects = new WriteRejects({
+      clock: this.clock,
+      intervalMs: opts.rejectLogMs ?? 10000,
+      log: opts.rejectLog || ((level, line) => {
+        this.log.add({ dir: level === 'warn' ? 'error' : 'info', summary: line });
+        if (opts.quietRejects !== true) { console.warn(`[${this.app.id}] ${line}`); }
+      })
+    });
     this.load(config, true);
   }
 
@@ -128,7 +138,7 @@ export class Simulator extends EventEmitter {
     return this;
   }
 
-  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } this.clients.kickAll(); }
+  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } this.writeRejects.stop(); this.clients.kickAll(); }
 
   /* Test helper: advance a fake clock in base ticks. `clock` must be a settable fake. */
   advance(ms, step = BASE_TICK_MS) { for (let t = 0; t < ms; t += step) { this.opts.clock.advance(step); this.tick(); } }
@@ -446,10 +456,40 @@ export class Simulator extends EventEmitter {
     return { tags: tags.length, droppedReferences: dropped };
   }
 
+  /*
+   * Writes. A 'client' write (a protocol client) must hit a writable tag with a value of the tag's type,
+   * finite, inside its data type and its range { min, max }; the UI, scenarios and the model write any
+   * tag. validateWrite() only checks: → { ok: true, id } or { ok: false, id, reason, status, message },
+   * reason one of 'unknown' (404) 'not-writable' (403) 'type-mismatch' 'non-finite' 'out-of-range' (400).
+   * write() and writeMany() throw an Error with that status and reason (and rejected[]) and count it.
+   */
+  validateWrite(id, value, source = 'client') {
+    const client = source === 'client';
+    return checkWrite(id, this.rts.get(id)?.tag || null, value, { writable: client, values: client });
+  }
+
+  /* count a rejection a protocol server made itself (e.g. after validateWrite), so the counters and the log see it */
+  rejectWrite(r, source = 'client') { this.writeRejects.record({ ...r, source }); }
+
   write(id, value, source = 'client') {
+    const c = this.validateWrite(id, value, source);
+    if (!c.ok) { this.rejectWrite(c, source); throw writeError([c]); }
+    return this._applyWrite(id, value, source);
+  }
+
+  /* One request's writes, all or none: [{ id, value }] are all validated first; any rejection throws
+   * (err.rejected lists every one) and nothing is written. → [{ id, value }] as written. */
+  writeMany(list, source = 'client') {
+    const checks = (list || []).map(w => this.validateWrite(w?.id, w?.value, source));
+    const bad = checks.filter(c => !c.ok);
+    if (bad.length) { for (const c of bad) { this.rejectWrite(c, source); } throw writeError(bad); }
+    return list.map(w => this._applyWrite(w.id, w.value, source));
+  }
+
+  writeRejectsView() { return this.writeRejects.view(); }
+
+  _applyWrite(id, value, source) {
     const rt = this.rts.get(id);
-    if (!rt) { throw httpError(404, 'no tag ' + id); }
-    if (source === 'client' && !rt.tag.writable) { throw httpError(403, 'tag ' + id + ' is read-only'); }
     const v = coerce(rt.tag, value);
     if (Array.isArray(v)) { rt.gens.forEach((g, i) => g.set(v[i])); } else { rt.gens[0].set(v); }
     rt.value = rt.trueValue = v;

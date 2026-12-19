@@ -174,7 +174,8 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
     tokenRequired: !!security.token
   });
 
-  route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));
+  route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000, rejectedWrites: sim.writeRejectsView() }));
+  route('GET', '/api/writes/rejected', () => sim.writeRejectsView());
   route('GET', '/api/meta', metaView);
   route('GET', '/api/fuuz/status', async () => (fuuz ? { gateway: await probeGateway(fuuz.gatewayProbe), clients: sim.clients.list().length } : [404, { error: 'not installed with a Fuuz gateway' }]));
   route('GET', '/api/snapshot', () => sim.snapshot());
@@ -301,7 +302,7 @@ export function createApi(sim, { meta = {}, presets = null, uiDir = DEFAULT_UI, 
         if (Array.isArray(out) && typeof out[0] === 'number' && out.length >= 2 && out.length <= 4 && (out.length > 2 || (out[1] && typeof out[1] === 'object' && !Array.isArray(out[1])))) { return send(res, out[0], out[1], out[2], out[3]); }
         return send(res, 200, out);
       } catch (e) {
-        return send(res, e.status || (e instanceof URIError ? 400 : 500), { error: e.message, details: e.details });
+        return send(res, e.status || (e instanceof URIError ? 400 : 500), { error: e.message, details: e.details, ...(e.reason ? { reason: e.reason } : {}) });
       }
     }
     return send(res, 404, { error: 'no route ' + req.method + ' ' + url.pathname });
