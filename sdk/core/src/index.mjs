@@ -41,6 +41,8 @@ export { StateModel } from './model.mjs';
 export { normalizePosting, validatePostings, postingTags } from './postings.mjs';
 export { normalizeConfig, validateConfig, tagsToCsv, csvToTags, TAG_ID } from './config.mjs';
 export { Rng, Pink } from './rng.mjs';
+export { checkWrite, checkValue, checkScalar, writeError, WriteRejects, WRITE_REASONS, MODBUS_EXCEPTION, OPCUA_STATUS } from './writes.mjs';
+export { createModbusServer, ModbusError, MODBUS_FUNCTIONS } from './modbus.mjs';
 
 const toPath = p => (p instanceof URL ? fileURLToPath(p) : p);
 

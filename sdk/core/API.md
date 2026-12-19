@@ -79,7 +79,35 @@ full `snapshot` on reload), `device` (also every 1 s), `alarm` (+ `active`), `fa
 `scenario` (+ `running`), `posting` (+ `postings`), `client` (+ `clients`), `log`, `config`.
 
 ## For protocol servers (in-process, not HTTP)
-`sim.get(id)` → `{ value, quality, ts, tag }` · `sim.tags()` · `sim.write(id, v, 'client')` (throws
-403 / 404) · `sim.link()` → `{ powered, accept, up, latencyMs, error, running }` · `sim.clients.add()`
+`sim.get(id)` → `{ value, quality, ts, tag }` · `sim.tags()` · `sim.write(id, v, 'client')` · `sim.link()` → `{ powered, accept, up, latencyMs, error, running }` · `sim.clients.add()`
 · `sim.log.add()` · events `values`, `structure`, `device`, `state`, `run`, `link`, `alarm`. See the
 template's `src/server/index.mjs` for the pattern every server follows.
+
+### Client writes
+A `'client'` write must hit a writable tag with a value of the tag's type, finite, inside its data type and its
+`range { min, max }`. The UI, scenarios and the model may write any tag. Rejections carry a typed reason and
+the status the SDK has always used:
+
+| reason | status | Modbus (`MODBUS_EXCEPTION`) | OPC UA (`OPCUA_STATUS`) |
+|---|---|---|---|
+| `unknown` | 404 | 02 | BadNodeIdUnknown |
+| `not-writable` | 403 | 02 | BadNotWritable |
+| `type-mismatch` | 400 | 03 | BadTypeMismatch |
+| `non-finite` | 400 | 03 | BadOutOfRange |
+| `out-of-range` | 400 | 03 | BadOutOfRange |
+
+- `sim.validateWrite(id, v, source)` → `{ ok: true }` or `{ ok: false, id, reason, status, message }`; checks only.
+- `sim.write(id, v, source)` throws an Error with `status`, `reason`, `rejected[]`.
+- `sim.writeMany([{ id, value }], source)`: one request's writes, all or none. Every write is validated first;
+  any rejection throws (`err.rejected` lists them all) and nothing is written.
+- `sim.rejectWrite(r)` counts a rejection the server made itself.
+
+Rejections are counted per tag and reason (`sim.writeRejectsView()`, `GET /api/writes/rejected`, and
+`rejectedWrites` in `GET /api/health`). The protocol log gets the first rejection of a tag and reason at once,
+then one summary line every 10 s for the rest (also on the console).
+
+### Shared Modbus TCP server
+`createModbusServer(sim, { handler, functions, unitPolicy | unit, connections, ... })` (`core/src/modbus.mjs`)
+does MBAP framing, function codes 01-06 / 15 / 16 / 23 / 43, exception replies, connection limits, unit-id
+policy and link faults; the app keeps its register map in `handler` (`readBits`, `readWords`, `writeBits`,
+`writeWords`, `identity`). See the header of `modbus.mjs` and the SDK README.
